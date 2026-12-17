@@ -36,6 +36,12 @@ reason=endpoint github.com:443 is not allowed by any policy
 
 The external repository is public; the failure was due to network policy, not absent authentication. The allowed local filesystem archaeology operation and the denied external Git operation were exercised in the **same existing sandbox**, without widening policy.
 
+## R155: Host-local structured tool-call qualification
+
+A Windows-loopback Ollama Chat Completions request to `nemotron-3-nano:4b` supplied a read-only synthetic `archaeology_census(repo, baseline)` function schema, with `tool_choice=required`. The model returned a **structured** `tool_calls` response with function `archaeology_census`, arguments `{"repo":"benchmark-case","baseline":"main"}`, and `finish_reason=tool_calls`. The probe completed with exit code **0** (59.16 seconds, host-local CPU inference). This is a **model protocol qualification only**: no tool executed, no agent turn occurred, and the OpenShell inference route remains unproven.
+
+Two independent integration blockers remain: Windows Ollama listens on loopback only while WSL requests to Windows interface addresses time out; and the preserved NemoClaw deployment records an unfinished apply with Fabric diagnostics reporting `openclaw_gateway_start_timeout`. Neither should be disguised as successful autonomous operation. Existing OpenShell policy was not relaxed.
+
 ## Open issues
 
 - OpenClaw itself has not yet initiated the archaeology tool from an agent reasoning turn. The demonstration is a native sandbox tool execution, not full agent autonomy.
