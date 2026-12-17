@@ -21,6 +21,10 @@
 
 Host-side independent evidence: fixture census SHA-256 `73C69276D2B5942D2E19F2908B4A556BAA41631901879335B0AC53781BA9F91D`. Host and sandbox JSON hashes differ because the report records the repository's absolute path; the classifications are independently asserted by tests.
 
+**Cross-environment verification (R151):** The sandbox report was downloaded via the native OpenShell CLI and compared with the separately computed WSL host report. All canonical branch, commit, ancestry, file-status, Git-blob, and SHA-256 evidence fields matched exactly after excluding the expected absolute repository-path difference. The comparison returned `R151_CANONICAL_BRANCH_EVIDENCE_MATCH=TRUE`.
+
+**Independent public CI:** GitHub Actions run [49961529681](https://github.com/Footloose9/clawmas-repository-archaeologist/actions/runs/49961529681) completed successfully at commit `ea5af6dc0f1493c4c06d0d9e1582b09ff510154e`, passing unit tests, fresh fixture generation, census generation, and JSON validation.
+
 ## Negative security control
 
 An explicit `git ls-remote https://github.com/Footloose9/clawmas-repository-archaeologist.git HEAD` invoked inside `assistantwin` failed (exit **128**). OpenShell supervisor independently logged:
