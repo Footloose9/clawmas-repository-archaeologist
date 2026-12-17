@@ -1,0 +1,17 @@
+/benchmark-case/
+__pycache__/
+*.pyc
+.env
+.env.*
+*.log
+*.sqlite
+*.db
+*.key
+*.pem
+*.p12
+*.pfx
+*.token
+*.secret
+/private/
+/state/
+/artifacts/
