@@ -1,0 +1,28 @@
+name: Archaeology reproducibility
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic-fixture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out competition source
+        uses: actions/checkout@v4
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Build synthetic branch challenge
+        run: python tools/generate_fixture.py --repo "$RUNNER_TEMP/archaeology-challenge"
+      - name: Produce evidence census
+        run: python tools/archaeologist.py --repo "$RUNNER_TEMP/archaeology-challenge" --baseline main --out "$RUNNER_TEMP/archaeology-report.json"
+      - name: Validate output structure
+        run: python -m json.tool "$RUNNER_TEMP/archaeology-report.json" > /dev/null
