@@ -13,10 +13,10 @@ class JudgeConsoleTests(unittest.TestCase):
     def test_child_env_unbuffers_python_and_resolves_git(self):
         env = jc._child_env()
         self.assertEqual(env.get("PYTHONUNBUFFERED"), "1")
-        gitdir = jc._resolve_git_dir()
-        if gitdir:
-            self.assertEqual(env["PATH"].split(os.pathsep)[0], gitdir)
-            self.assertTrue(os.path.exists(os.path.join(gitdir, "git.exe" if os.name == "nt" else "git")))
+        first = env["PATH"].split(os.pathsep)[0]
+        if jc.GIT_DIR:
+            self.assertEqual(first, jc.GIT_DIR)
+        self.assertTrue(os.path.exists(os.path.join(first, "git.exe" if os.name == "nt" else "git")))
 
     def test_run_job_finish_restores_button_in_script(self):
         js = open(os.path.join(ROOT, "tools", "judge_console_assets", "app.js"), encoding="utf-8").read()

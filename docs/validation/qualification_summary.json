@@ -1,0 +1,178 @@
+{
+  "branch_buckets_successful_analyses": [
+    {
+      "bucket": "1",
+      "repositories": 238
+    },
+    {
+      "bucket": "2-4",
+      "repositories": 79
+    },
+    {
+      "bucket": "5-9",
+      "repositories": 8
+    },
+    {
+      "bucket": "10-24",
+      "repositories": 6
+    },
+    {
+      "bucket": "25-49",
+      "repositories": 1
+    },
+    {
+      "bucket": "50-99",
+      "repositories": 2
+    },
+    {
+      "bucket": "100-199",
+      "repositories": 2
+    },
+    {
+      "bucket": "200+",
+      "repositories": 0
+    }
+  ],
+  "by_corpus": {
+    "github_clone": {
+      "analysis_failed": 1,
+      "analysis_succeeded": 11,
+      "branches_analyzed": 346,
+      "candidate_patches": 90,
+      "exhibit_bytes": 1547483,
+      "fingerprint_unverified": 1,
+      "input_sha256": "386400d846cfc9857134f4ea3bf8dd18f0c0f0e03733bebc6884a769c532d683",
+      "multi_branch_repositories": 10,
+      "patch_series_produced": 9,
+      "repositories": 12,
+      "restoration_failed_closed": 1,
+      "source_mutations": 0
+    },
+    "local": {
+      "analysis_failed": 12,
+      "analysis_succeeded": 325,
+      "branches_analyzed": 631,
+      "candidate_patches": 325,
+      "exhibit_bytes": 5627509,
+      "fingerprint_unverified": 0,
+      "input_sha256": "434ae62cc8c389651f97e8c46fd586a7e72f2b2e028178b5354f12903d29cf21",
+      "multi_branch_repositories": 88,
+      "patch_series_produced": 85,
+      "repositories": 337,
+      "restoration_failed_closed": 3,
+      "source_mutations": 0
+    }
+  },
+  "case_studies_file": "case_studies.json",
+  "case_study_count": 8,
+  "failure_taxonomy": [
+    {
+      "class": "missing_git_object",
+      "count": 6,
+      "detail": "git cat-file could not read an object (incomplete or partial object store)"
+    },
+    {
+      "class": "missing_tree_or_object",
+      "count": 4,
+      "detail": "git ls-tree could not read a tree (incomplete or partial object store)"
+    },
+    {
+      "class": "analysis_timeout",
+      "count": 2,
+      "detail": "analysis step exceeded its configured timeout"
+    },
+    {
+      "class": "worktree_backlink_mismatch",
+      "count": 1,
+      "detail": "linked-worktree backlink did not resolve to the repository's own admin directory"
+    }
+  ],
+  "inputs": [
+    {
+      "filename": "local_results.jsonl",
+      "input_sha256": "434ae62cc8c389651f97e8c46fd586a7e72f2b2e028178b5354f12903d29cf21",
+      "label": "local",
+      "rows": 337
+    },
+    {
+      "filename": "github_clone_results.jsonl",
+      "input_sha256": "386400d846cfc9857134f4ea3bf8dd18f0c0f0e03733bebc6884a769c532d683",
+      "label": "github_clone",
+      "rows": 12
+    }
+  ],
+  "integrity_checks": [
+    {
+      "detail": "every successful analysis record reports a non-empty offline exhibit",
+      "name": "analysis_success_implies_exhibit_bytes",
+      "passed": true
+    },
+    {
+      "detail": "source repository fingerprints matched before and after each run",
+      "name": "no_source_repository_mutated",
+      "passed": true
+    },
+    {
+      "detail": "each record maps to one anonymised repository id",
+      "name": "unique_record_ids",
+      "passed": true
+    },
+    {
+      "detail": "each retained restoration patch series contains at least one .patch file",
+      "name": "patch_series_has_patch_files",
+      "passed": true
+    }
+  ],
+  "redaction": "repository paths, run directories and raw error text are omitted from all generated artefacts",
+  "restoration_taxonomy": [
+    {
+      "class": "skipped_below_branch_threshold",
+      "count": 206,
+      "detail": "single-branch repository (no non-baseline work to restore)"
+    },
+    {
+      "class": "patch_series_produced",
+      "count": 94,
+      "detail": "restoration completed in a disposable clone and retained candidate patches"
+    },
+    {
+      "class": "stage_exited_zero_artifacts_not_retained",
+      "count": 32,
+      "detail": "restoration stage exited 0 in an earlier pass; run artifacts were not retained"
+    },
+    {
+      "class": "not_attempted",
+      "count": 13,
+      "detail": "analysis did not succeed, so restoration was not attempted"
+    },
+    {
+      "class": "sandbox_clone_failed",
+      "count": 3,
+      "detail": "disposable clone failed, usually because a partial clone's promisor remote is unavailable"
+    },
+    {
+      "class": "binary_or_unreadable_blob_diff_failed",
+      "count": 1,
+      "detail": "git diff --binary failed on a binary or LFS-style blob"
+    }
+  ],
+  "schema": "repository-archaeologist.qualification-summary.v1",
+  "scope": "host-agnostic repository qualification over local and cloned Git repositories",
+  "totals": {
+    "analyses_failed_closed": 13,
+    "analyses_succeeded": 336,
+    "analysis_success_rate": 0.9628,
+    "branches_analyzed": 977,
+    "candidate_patches": 415,
+    "evidence_bundles": 336,
+    "exhibit_bytes": 7174992,
+    "fingerprint_unverified": 1,
+    "multi_branch_repositories": 98,
+    "repositories": 349,
+    "restoration_failed_closed": 4,
+    "restoration_patch_series": 94,
+    "restoration_skipped": 206,
+    "single_branch_repositories": 238,
+    "source_mutations": 0
+  }
+}

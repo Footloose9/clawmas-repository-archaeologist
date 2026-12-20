@@ -57,11 +57,16 @@ Driven in Chromium against `http://127.0.0.1:8798/`:
 
 ## Corpus sweep
 
+The authoritative generated aggregates, failure taxonomy and case studies are in
+`docs/SCALE_VALIDATION.md`, `docs/QUALIFICATION_REPORT.md` and
+`docs/validation/qualification_summary.json`. The table below records the sweep
+method and the raw pass counts from which those aggregates were generated.
+
 Method: `python3 tools/run_local_corpus.py --repos-from <list> --work-dir <scratch> --workers 10 --timeout 240 --restore-timeout 120 --restore-min-branches 2`
 (local corpus) and `--workers 6 --timeout 300` for the GitHub clones, which were
 cloned into scratch and then treated exactly like any other local path.
 
-| Corpus | Repositories | Workflow + exhibit OK | Failed | Restoration plans | Restorations failed | Source mutated |
+| Corpus | Repositories | Workflow + exhibit OK | Failed | Restoration stage exited 0 | Restorations failed | Source mutated |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Local laptop repositories (deduplicated) | 337 | 325 | 12 | 117 | 3 | 0 |
 | GitHub clones (13 clones, 12 unique signatures) | 12 | 11 | 1 | 9 | 1 | 0 |
@@ -71,6 +76,9 @@ Additional totals for the successful runs:
 * Local: 631 branches analysed (88 multi-branch repositories); 5,627,509 bytes of
   self-contained exhibit HTML; 205 single-branch repositories had workflow +
   exhibit only (restoration intentionally skipped by `--restore-min-branches 2`).
+  Of the 117 local runs whose restoration stage exited 0, 85 retained a manifest
+  and candidate patch series; 32 retained no manifest artifacts and are not
+  counted as produced patch series.
 * GitHub clones: 346 branches analysed (10 multi-branch); 1,547,483 bytes of
   exhibit HTML; branch counts up to 145 (hfx), 110 (hyperfabric-evolution) and
   73 (local) completed.
@@ -97,8 +105,9 @@ GitHub clone 1 failure:
 
 Restoration edge cases:
 
-* 3 local multi-branch repositories produced no plan because the trial diff step
-  failed in the tool (see raw results `restore_error`).
+* 3 local multi-branch repositories produced no plan because the disposable
+  restoration clone could not read from its partial-clone remote
+  (`sandbox clone failed`, classified as `sandbox_clone_failed`).
 * `hfx` (145 branches) produced its evidence bundle and exhibit, but
   `restoration_architect.py` could not diff a binary/LFS PDF blob in the
   disposable clone (`git diff --binary ... unsupported filetype`).
@@ -120,7 +129,7 @@ python3 tools/run_local_corpus.py --scan "$HOME" --work-dir <scratch>/corpus \
 ```
 
 Raw per-repository records from this run are in `docs/validation/`
-(`local_results.jsonl`, `github_clone_results.jsonl`, `summary.json`).
+(`local_results.jsonl`, `github_clone_results.jsonl`); the generated aggregates are in `qualification_summary.json`.
 
 ## Boundaries
 

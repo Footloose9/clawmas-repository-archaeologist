@@ -18,8 +18,17 @@ def git_environment():
     return env
 
 
+def git_command(repo, *args):
+    # Trust exactly the repository being inspected. On Windows a checkout can be
+    # owned by another local principal (for example a sandbox account), which
+    # makes Git refuse to run unless that path is listed as safe. A relative or
+    # symlinked path would not match, so pass the resolved absolute path.
+    trusted = os.path.abspath(str(repo))
+    return ["git", "-c", "safe.directory=" + trusted, "-C", str(repo), *args]
+
+
 def git(repo, *args):
-    result = subprocess.run(["git", "-C", str(repo), *args],
+    result = subprocess.run(git_command(repo, *args),
                             env=git_environment(), capture_output=True, check=True)
     return result.stdout
 
@@ -104,7 +113,7 @@ class _CatFile:
     def __init__(self, repo):
         self.repo = str(repo)
         self.proc = subprocess.Popen(
-            ["git", "-C", self.repo, "cat-file", "--batch"],
+            git_command(self.repo, "cat-file", "--batch"),
             stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL, env=git_environment())
 
@@ -151,8 +160,10 @@ class _CatFile:
         return False
 
 
-def graph_boundary(repo):
-    meta = Path(git_layout(repo)["git_common_dir"])
+def graph_boundary(repo, layout=None):
+    # Reuse an already-validated layout inside one census instead of spawning
+    # Git for the same four metadata queries on every boundary check.
+    meta = Path((layout or git_layout(repo))["git_common_dir"])
     grafts = meta / "info" / "grafts"
     if grafts.exists():
         raise ValueError("Unsupported grafted Git history")
@@ -177,7 +188,7 @@ def analyze(repo, baseline="main"):
 def _analyze_batched(repo, baseline, cat):
     repo = Path(repo).resolve()
     layout = git_layout(repo)
-    boundary = graph_boundary(repo)
+    boundary = graph_boundary(repo, layout)
     shallow = git(repo, "rev-parse", "--is-shallow-repository").strip() == b"true"
     def ref_snapshot():
         return git(repo, "for-each-ref", "--format=%(objectname) %(refname)", "refs/heads")
@@ -212,7 +223,7 @@ def _analyze_batched(repo, baseline, cat):
             continue
         tip = heads[branch]
         ancestry = subprocess.run(
-            ["git", "-C", str(repo), "merge-base", "--all", base_head, tip],
+            git_command(repo, "merge-base", "--all", base_head, tip),
             env=git_environment(), capture_output=True, check=False)
         if ancestry.returncode not in (0, 1):
             ancestry.check_returncode()
@@ -257,7 +268,7 @@ def _analyze_batched(repo, baseline, cat):
         raise ValueError("Branch references changed during census")
     if (git(repo, "rev-parse", "--is-shallow-repository").strip() == b"true") != shallow:
         raise ValueError("Shallow history state changed during census")
-    if graph_boundary(repo) != boundary:
+    if graph_boundary(repo, layout) != boundary:
         raise ValueError("Git graph boundary changed during census")
     return {
         "schema": "clawmas.archaeologist.census.v1",

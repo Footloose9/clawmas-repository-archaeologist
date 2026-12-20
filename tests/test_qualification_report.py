@@ -1,0 +1,110 @@
+"""Tests for tools/qualification_report.py, the generated-evidence report."""
+
+import hashlib
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+TOOLS = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "tools"))
+if TOOLS not in sys.path:
+    sys.path.insert(0, TOOLS)
+
+import qualification_report as qr
+
+
+class QualificationReportTests(unittest.TestCase):
+    def _fixture(self, root):
+        results = os.path.join(root, "results.jsonl")
+        rows = []
+        ok_dir = os.path.join(root, "run_ok")
+        os.makedirs(os.path.join(ok_dir, "restore", "patches"))
+        os.makedirs(os.path.join(ok_dir, "out"))
+        with open(os.path.join(ok_dir, "restore", "manifest.json"), "w", encoding="utf-8") as fh:
+            json.dump({"schema": "test"}, fh)
+        for name in ("a.patch", "b.patch"):
+            with open(os.path.join(ok_dir, "restore", "patches", name), "w", encoding="utf-8") as fh:
+                fh.write("diff --git a/x b/x\n")
+        with open(os.path.join(ok_dir, "out", "analysis.log"), "w", encoding="utf-8") as fh:
+            fh.write("baseline main\n")
+        rows.append({
+            "path": r"C:\Users\qual_secret\repo-ok", "branches": 3, "baseline": "main",
+            "success": True, "error": None, "run_dir": ok_dir, "seconds": 1.2,
+            "mutated": False, "restore_ok": True, "restore_error": None,
+            "restore_skipped": False, "fingerprint_unverified": False,
+            "exhibit_bytes": 1234, "workflow_seconds": 1.1, "restore_seconds": 0.5,
+            "sig": "a" * 16, "started": "2026-12-20T00:00:00Z",
+        })
+        timeout_dir = os.path.join(root, "run_timeout")
+        os.makedirs(os.path.join(timeout_dir, "out"))
+        with open(os.path.join(timeout_dir, "out", "workflow.json"), "w", encoding="utf-8") as fh:
+            json.dump({"timed_out": True}, fh)
+        rows.append({
+            "path": r"C:\Users\qual_secret\repo-large", "branches": 814, "baseline": "main",
+            "success": False, "error": json.dumps({"steps": [{"step": "analysis", "timed_out": True}]}),
+            "run_dir": timeout_dir, "seconds": 240.0, "mutated": False,
+            "restore_ok": False, "restore_error": "analysis did not complete",
+            "restore_skipped": False, "fingerprint_unverified": False,
+            "sig": "b" * 16, "started": "2026-12-20T00:00:00Z",
+        })
+        missing_dir = os.path.join(root, "run_missing")
+        os.makedirs(os.path.join(missing_dir, "out"))
+        with open(os.path.join(missing_dir, "out", "analysis.log"), "w", encoding="utf-8") as fh:
+            fh.write("fatal: git cat-file -p deadbeef: bad object\n")
+        rows.append({
+            "path": r"C:\Users\qual_secret\repo-broken", "branches": 2, "baseline": "main",
+            "success": False, "error": json.dumps({"steps": [{"step": "analysis", "exit_code": 128}]}),
+            "run_dir": missing_dir, "seconds": 0.8, "mutated": False,
+            "restore_ok": None, "restore_error": None,
+            "restore_skipped": False, "fingerprint_unverified": False,
+            "sig": "c" * 16, "started": "2026-12-20T00:00:00Z",
+        })
+        with open(results, "w", encoding="utf-8", newline="\n") as fh:
+            for row in rows:
+                fh.write(json.dumps(row, sort_keys=True) + "\n")
+        return results
+
+    def test_generates_redacted_deterministic_report_without_touching_inputs(self):
+        with tempfile.TemporaryDirectory() as root:
+            results = self._fixture(root)
+            before = hashlib.sha256(open(results, "rb").read()).hexdigest()
+            out_a = os.path.join(root, "out_a")
+            out_b = os.path.join(root, "out_b")
+            summary, cases, _ = qr.generate(["local=" + results], out_a)
+            self.assertEqual(qr.main(["--corpus", "local=" + results, "--out-dir", out_b]), 0)
+            after = hashlib.sha256(open(results, "rb").read()).hexdigest()
+            self.assertEqual(before, after)
+            totals = summary["totals"]
+            self.assertEqual(totals["repositories"], 3)
+            self.assertEqual(totals["analyses_succeeded"], 1)
+            self.assertEqual(totals["analyses_failed_closed"], 2)
+            self.assertEqual(totals["candidate_patches"], 2)
+            self.assertEqual(totals["source_mutations"], 0)
+            taxonomy = {row["class"]: row["count"] for row in summary["failure_taxonomy"]}
+            self.assertEqual(taxonomy.get("analysis_timeout"), 1)
+            self.assertEqual(taxonomy.get("missing_git_object"), 1)
+            self.assertTrue(all(row["passed"] for row in summary["integrity_checks"]))
+            self.assertTrue(os.path.isfile(os.path.join(out_a, "validation", "local_records.jsonl")))
+            self.assertFalse(os.path.exists(os.path.join(out_a, "validation", "local_results.jsonl")))
+            for dirpath, _dirs, files in os.walk(out_a):
+                for name in files:
+                    body = open(os.path.join(dirpath, name), encoding="utf-8").read()
+                    self.assertNotIn("qual_secret", body)
+                    self.assertNotIn(r"C:\Users", body)
+            for name in ("QUALIFICATION_REPORT.md", os.path.join("validation", "qualification_summary.json"),
+                         os.path.join("validation", "case_studies.json"),
+                         os.path.join("validation", "local_records.jsonl")):
+                a = open(os.path.join(out_a, name), "rb").read()
+                b = open(os.path.join(out_b, name), "rb").read()
+                self.assertEqual(a, b, name)
+
+    def test_invalid_input_returns_exit_code_two(self):
+        with tempfile.TemporaryDirectory() as root:
+            code = qr.main(["--corpus", "local=" + os.path.join(root, "absent.jsonl"),
+                            "--out-dir", os.path.join(root, "out")])
+            self.assertEqual(code, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

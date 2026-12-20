@@ -1,0 +1,271 @@
+{
+  "cases": [
+    {
+      "analysis": {
+        "exhibit_bytes": 450462,
+        "failure_class": null,
+        "failure_detail": null,
+        "succeeded": true,
+        "workflow_seconds": 230.9
+      },
+      "case_category": "multi_branch_restored",
+      "case_id": "CS-01",
+      "corpus": "github_clone",
+      "integrity": {
+        "fingerprint_unverified": false,
+        "ref_state_digest": "71d8cc6d49b5286a",
+        "source_mutated": false
+      },
+      "repository": {
+        "baseline_class": "main",
+        "branches": 110,
+        "date": "2026-12-20",
+        "id": "github_clone:20e01f5cd6d2",
+        "ref_signature": "20e01f5cd6d2f18d"
+      },
+      "restoration": {
+        "class": "patch_series_produced",
+        "detail": "restoration completed in a disposable clone and retained candidate patches",
+        "manifest_present": true,
+        "patch_count": 28,
+        "seconds": 63.1,
+        "status": "succeeded"
+      },
+      "why_included": "A multi-branch repository where the workflow produced an evidence bundle and a trial restoration patch series inside a disposable clone."
+    },
+    {
+      "analysis": {
+        "exhibit_bytes": 658304,
+        "failure_class": null,
+        "failure_detail": null,
+        "succeeded": true,
+        "workflow_seconds": 159.9
+      },
+      "case_category": "multi_branch_restored",
+      "case_id": "CS-02",
+      "corpus": "local",
+      "integrity": {
+        "fingerprint_unverified": false,
+        "ref_state_digest": "359532d0b7c67e66",
+        "source_mutated": false
+      },
+      "repository": {
+        "baseline_class": "custom",
+        "branches": 73,
+        "date": "2026-12-20",
+        "id": "local:35454f05d5a0",
+        "ref_signature": "35454f05d5a09187"
+      },
+      "restoration": {
+        "class": "patch_series_produced",
+        "detail": "restoration completed in a disposable clone and retained candidate patches",
+        "manifest_present": true,
+        "patch_count": 55,
+        "seconds": 93.7,
+        "status": "succeeded"
+      },
+      "why_included": "A multi-branch repository where the workflow produced an evidence bundle and a trial restoration patch series inside a disposable clone."
+    },
+    {
+      "analysis": {
+        "exhibit_bytes": 4009,
+        "failure_class": null,
+        "failure_detail": null,
+        "succeeded": true,
+        "workflow_seconds": 40.8
+      },
+      "case_category": "single_branch_noop",
+      "case_id": "CS-03",
+      "corpus": "github_clone",
+      "integrity": {
+        "fingerprint_unverified": false,
+        "ref_state_digest": "206f7405a7a48abc",
+        "source_mutated": false
+      },
+      "repository": {
+        "baseline_class": "main",
+        "branches": 1,
+        "date": "2026-12-20",
+        "id": "github_clone:7ddd5fc57596",
+        "ref_signature": "7ddd5fc575962f29"
+      },
+      "restoration": {
+        "class": "skipped_below_branch_threshold",
+        "detail": "single-branch repository (no non-baseline work to restore)",
+        "manifest_present": false,
+        "patch_count": null,
+        "seconds": null,
+        "status": "skipped"
+      },
+      "why_included": "A single-branch repository: evidence is produced and restoration is skipped without touching the source."
+    },
+    {
+      "analysis": {
+        "exhibit_bytes": null,
+        "failure_class": "missing_git_object",
+        "failure_detail": "git cat-file could not read an object (incomplete or partial object store)",
+        "succeeded": false,
+        "workflow_seconds": 3.1
+      },
+      "case_category": "incomplete_git_object_store",
+      "case_id": "CS-04",
+      "corpus": "local",
+      "integrity": {
+        "fingerprint_unverified": false,
+        "ref_state_digest": "a7462800fa22f47e",
+        "source_mutated": false
+      },
+      "repository": {
+        "baseline_class": "main",
+        "branches": 2,
+        "date": "2026-12-20",
+        "id": "local:6526ab3ea117",
+        "ref_signature": "6526ab3ea1172163"
+      },
+      "restoration": {
+        "class": "not_attempted",
+        "detail": "analysis did not succeed, so restoration was not attempted",
+        "manifest_present": false,
+        "patch_count": null,
+        "seconds": null,
+        "status": "not_attempted"
+      },
+      "why_included": "An unreadable or incomplete Git object store: the analysis fails closed before claiming a result."
+    },
+    {
+      "analysis": {
+        "exhibit_bytes": null,
+        "failure_class": "worktree_backlink_mismatch",
+        "failure_detail": "linked-worktree backlink did not resolve to the repository's own admin directory",
+        "succeeded": false,
+        "workflow_seconds": 5.3
+      },
+      "case_category": "worktree_backlink_mismatch",
+      "case_id": "CS-05",
+      "corpus": "local",
+      "integrity": {
+        "fingerprint_unverified": false,
+        "ref_state_digest": "b29b748dd6328d26",
+        "source_mutated": false
+      },
+      "repository": {
+        "baseline_class": "main",
+        "branches": 814,
+        "date": "2026-12-20",
+        "id": "local:851564092525",
+        "ref_signature": "851564092525eeaf"
+      },
+      "restoration": {
+        "class": "not_attempted",
+        "detail": "analysis did not succeed, so restoration was not attempted",
+        "manifest_present": false,
+        "patch_count": null,
+        "seconds": null,
+        "status": "not_attempted"
+      },
+      "why_included": "A linked worktree whose backlink does not match: the analysis refuses to guess and fails closed."
+    },
+    {
+      "analysis": {
+        "exhibit_bytes": null,
+        "failure_class": "analysis_timeout",
+        "failure_detail": "analysis step exceeded its configured timeout",
+        "succeeded": false,
+        "workflow_seconds": 242.3
+      },
+      "case_category": "analysis_timeout",
+      "case_id": "CS-06",
+      "corpus": "local",
+      "integrity": {
+        "fingerprint_unverified": false,
+        "ref_state_digest": "b74986a491952927",
+        "source_mutated": false
+      },
+      "repository": {
+        "baseline_class": "custom",
+        "branches": 814,
+        "date": "2026-12-20",
+        "id": "local:a754624270ce",
+        "ref_signature": "a754624270cee4ac"
+      },
+      "restoration": {
+        "class": "not_attempted",
+        "detail": "analysis did not succeed, so restoration was not attempted",
+        "manifest_present": false,
+        "patch_count": null,
+        "seconds": null,
+        "status": "not_attempted"
+      },
+      "why_included": "A repository large enough to hit the configured analysis timeout: recorded as a failed run, not a success."
+    },
+    {
+      "analysis": {
+        "exhibit_bytes": 7369,
+        "failure_class": null,
+        "failure_detail": null,
+        "succeeded": true,
+        "workflow_seconds": 59.2
+      },
+      "case_category": "sandbox_clone_failure",
+      "case_id": "CS-07",
+      "corpus": "local",
+      "integrity": {
+        "fingerprint_unverified": false,
+        "ref_state_digest": "7d3a28d8a629225a",
+        "source_mutated": false
+      },
+      "repository": {
+        "baseline_class": "custom",
+        "branches": 3,
+        "date": "2026-12-20",
+        "id": "local:463d682a2048",
+        "ref_signature": "463d682a20482136"
+      },
+      "restoration": {
+        "class": "sandbox_clone_failed",
+        "detail": "disposable clone failed, usually because a partial clone's promisor remote is unavailable",
+        "manifest_present": false,
+        "patch_count": null,
+        "seconds": 82.3,
+        "status": "failed"
+      },
+      "why_included": "A partial-clone/object-store edge where the disposable restoration clone cannot fetch missing objects; the source is untouched."
+    },
+    {
+      "analysis": {
+        "exhibit_bytes": 402717,
+        "failure_class": null,
+        "failure_detail": null,
+        "succeeded": true,
+        "workflow_seconds": 292.5
+      },
+      "case_category": "binary_blob_restoration_failure",
+      "case_id": "CS-08",
+      "corpus": "github_clone",
+      "integrity": {
+        "fingerprint_unverified": false,
+        "ref_state_digest": "ffdcea73ffb8491a",
+        "source_mutated": false
+      },
+      "repository": {
+        "baseline_class": "main",
+        "branches": 145,
+        "date": "2026-12-20",
+        "id": "github_clone:4a300f098c60",
+        "ref_signature": "4a300f098c60be3a"
+      },
+      "restoration": {
+        "class": "binary_or_unreadable_blob_diff_failed",
+        "detail": "git diff --binary failed on a binary or LFS-style blob",
+        "manifest_present": false,
+        "patch_count": null,
+        "seconds": 59.4,
+        "status": "failed"
+      },
+      "why_included": "Restoration evidence succeeded, but the trial diff failed on a binary/LFS-style blob; reported as a restoration failure, not hidden."
+    }
+  ],
+  "schema": "repository-archaeologist.case-studies.v1",
+  "selected": 8,
+  "selection": "deterministic: largest restored repository per corpus plus one example of each honest edge"
+}

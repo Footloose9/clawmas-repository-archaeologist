@@ -44,15 +44,16 @@ GIT_DIR = None
 def _resolve_git_dir():
     """Return the directory of a git executable this process can actually launch."""
     candidates = []
-    found = shutil.which("git")
-    if found:
-        candidates.append(found)
     if os.name == "nt":
+        # Prefer the machine's native Git before any bundled or shimmed copy on PATH.
         for base in (os.environ.get("ProgramFiles"), os.environ.get("ProgramFiles(x86)"),
                      os.environ.get("LOCALAPPDATA")):
             if base:
                 candidates.append(os.path.join(base, "Git", "cmd", "git.exe"))
                 candidates.append(os.path.join(base, "Programs", "Git", "cmd", "git.exe"))
+    found = shutil.which("git")
+    if found:
+        candidates.append(found)
     base_env = dict(os.environ)
     base_env["PYTHONUNBUFFERED"] = "1"
     for cand in candidates:
