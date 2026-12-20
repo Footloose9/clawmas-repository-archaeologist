@@ -3,11 +3,12 @@
 import argparse
 import json
 import subprocess
+import winhide
 from pathlib import Path
 
 
 def run(repo, *args):
-    return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True).stdout.strip()
+    return winhide.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True).stdout.strip()
 
 
 def put(repo, name, content):

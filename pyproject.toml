@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "repository-archaeologist"
+version = "1.0.0"
+description = "Local-only Git recovery evidence, restoration plans and portfolio analysis"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+ra = "ra_cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "tools"}
+py-modules = ["archaeologist", "archaeologist_v2", "execution_receipt", "generate_fixture", "generate_judge_ground_truth", "generate_operational_shape_fixture", "judge_console", "openshell_egress_witness", "qualification_report", "ra_cli", "recoverable_run", "render_evidence_brief", "report_output", "restoration_architect", "run_local_corpus", "run_workflow", "winhide"]
+include-package-data = false

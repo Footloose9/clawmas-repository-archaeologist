@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
+import winhide
 import sys
 
 
@@ -106,7 +107,7 @@ def main():
         log_path = out / (name + ".log")
         try:
             with log_path.open("xb") as log:
-                result = subprocess.run([sys.executable, str(tools / script), *args],
+                result = winhide.run([sys.executable, str(tools / script), *args],
                                         stdout=log, stderr=subprocess.STDOUT, check=False,
                                         timeout=a.timeout)
         except subprocess.TimeoutExpired:

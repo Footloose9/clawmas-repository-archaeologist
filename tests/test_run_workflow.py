@@ -7,6 +7,7 @@ behavior. Happy-path compatibility is exercised against the real tool chain.
 import hashlib
 import json
 import subprocess
+import winhide
 import sys
 import tempfile
 import unittest
@@ -54,7 +55,7 @@ class RunWorkflowTests(unittest.TestCase):
         out = self._out("wf_success")
         args = [sys.executable, str(TOOLS / "run_workflow.py"),
                 "--repo", str(self.repo), "--output", str(out)]
-        proc = subprocess.run(args, capture_output=True, text=True, timeout=600)
+        proc = winhide.run(args, capture_output=True, text=True, timeout=600)
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         summary = json.loads((out / "workflow.json").read_text(encoding="utf-8"))
         self.assertTrue(summary["success"], summary)

@@ -161,4 +161,33 @@ The archaeology receipt deliberately records `native_execution_verified=false` a
 - `tools/judge_console.py` plus `tools/judge_console_assets/` add the zero-install live presentation console described above. It is loopback-only, never mutates the repository or an evidence bundle, and drives only the official scripts.
 - The receipt still records `native_execution_verified=false` and `authority_attested=false`. No agent-directed OpenClaw `exec` loop is claimed. Public push and submission remain pending explicit owner approval.
 
+## Unified command line (`ra`)
+
+The pipeline is exposed through one installable, standard-library-only entry
+point (Python 3.10+, no runtime dependencies):
+
+```sh
+uv venv .venv && uv pip install --python .venv/Scripts/python.exe .
+.venv/Scripts/ra --help
+# or, without installing: python tools/ra_cli.py --help
+```
+
+| Command | Purpose |
+|---|---|
+| `ra analyze REPO --out DIR` | Read-only analysis, verification and offline exhibit |
+| `ra verify REPO --bundle BASE` | Re-derive the report from the live repository and fail closed on drift |
+| `ra restore REPO --bundle BASE --output DIR` | Restoration plan and patches in a disposable clone |
+| `ra dossier REPO --out DIR` | One review bundle: evidence, verification log, restoration plan, patches, exhibit, manifest |
+| `ra portfolio REPO... --out DIR` | Local-only multi-repository run with ranked recovery index (`--scan DIR` or JSON list also accepted) |
+| `ra report --corpus LABEL=PATH --out-dir DIR` | Deterministic qualification report from run corpora |
+
+`dossier` writes `manifest.json` with SHA-256 digests for every produced file,
+asserts that the source repository fingerprint is identical before and after,
+and labels the outcome `success`, `needs_review` or `failed_closed`. Nothing is
+merged, deleted or rewritten; `auto_merge` and `auto_delete` are always false.
+For `verify` and `restore`, `BASE` is the published evidence root whose
+committed marker is `BASE.commit` (for example `DIR/evidence` with marker
+`DIR/evidence.commit`). On Windows, all console children of `ra` are launched
+with `CREATE_NO_WINDOW` so automation does not flash terminal windows.
+
 ## License

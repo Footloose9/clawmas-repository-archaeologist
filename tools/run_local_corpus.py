@@ -20,6 +20,7 @@ import os
 import re
 import shutil
 import subprocess
+import winhide
 import sys
 import threading
 import time
@@ -65,7 +66,7 @@ def git(args, cwd=None, timeout=60):
     if cwd:
         cmd += ["-C", str(cwd)]
     cmd += args
-    return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    return winhide.run(cmd, capture_output=True, text=True, timeout=timeout)
 
 
 def discover(roots, max_depth=8):
@@ -217,7 +218,7 @@ def run_one(item, workdir, timeout, restore_timeout, restore_min_branches=0):
            "started": time.strftime("%Y-%m-%dT%H:%M:%S")}
     t0 = time.time()
     try:
-        wf = subprocess.run(
+        wf = winhide.run(
             [sys.executable, str(TOOLS / "run_workflow.py"), "--repo", item["path"],
              "--output", str(out), "--baseline", item["baseline"], "--timeout", str(timeout)],
             cwd=str(TOOLS.parent), capture_output=True, text=True,
@@ -242,7 +243,7 @@ def run_one(item, workdir, timeout, restore_timeout, restore_min_branches=0):
             rec["restore_skipped"] = True
         if rec["success"] and item["branches"] >= restore_min_branches:
             t1 = time.time()
-            ra = subprocess.run(
+            ra = winhide.run(
                 [sys.executable, str(TOOLS / "restoration_architect.py"), "--repo", item["path"],
                  "--bundle", str(out / "evidence"), "--output", str(restore),
                  "--timeout", str(restore_timeout)],

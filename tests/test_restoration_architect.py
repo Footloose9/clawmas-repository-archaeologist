@@ -2,6 +2,7 @@
 import hashlib
 import json
 import subprocess
+import winhide
 import sys
 import tempfile
 import unittest
@@ -19,10 +20,10 @@ def _encode_json(obj):
 
 
 def _source_state(repo):
-    refs = subprocess.run(["git", "-C", str(repo), "for-each-ref",
+    refs = winhide.run(["git", "-C", str(repo), "for-each-ref",
                            "--format=%(refname) %(objectname)"], capture_output=True).stdout
-    head = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True).stdout
-    status = subprocess.run(["git", "-C", str(repo), "status", "--porcelain",
+    head = winhide.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True).stdout
+    status = winhide.run(["git", "-C", str(repo), "status", "--porcelain",
                              "--untracked-files=all"], capture_output=True).stdout
     return hashlib.sha256(b"\0".join((refs, head, status))).hexdigest()
 
@@ -79,11 +80,11 @@ class RestorationArchitectTests(unittest.TestCase):
         device = manifest["integration"]
         patch = self.root / "restored" / device["patch"]
         clone = self.root / "apply-check"
-        subprocess.run(["git", "clone", "--quiet", "--no-hardlinks", str(self.repo), str(clone)], check=True)
+        winhide.run(["git", "clone", "--quiet", "--no-hardlinks", str(self.repo), str(clone)], check=True)
         git(clone, "checkout", "--quiet", device["base"])
-        subprocess.run(["git", "-C", str(clone), "apply", str(patch)], check=True)
+        winhide.run(["git", "-C", str(clone), "apply", str(patch)], check=True)
         git(clone, "add", "-A")
-        tree = subprocess.run(["git", "-C", str(clone), "write-tree"],
+        tree = winhide.run(["git", "-C", str(clone), "write-tree"],
                               capture_output=True, text=True, check=True).stdout.strip()
         self.assertEqual(tree, device["tree"])
         self.assertTrue((clone / "features" / "search.py").is_file())

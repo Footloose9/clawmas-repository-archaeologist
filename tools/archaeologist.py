@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import subprocess
+import winhide
 from pathlib import Path
 from report_output import write_report
 
@@ -28,7 +29,7 @@ def git_command(repo, *args):
 
 
 def git(repo, *args):
-    result = subprocess.run(git_command(repo, *args),
+    result = winhide.run(git_command(repo, *args),
                             env=git_environment(), capture_output=True, check=True)
     return result.stdout
 
@@ -112,7 +113,7 @@ class _CatFile:
 
     def __init__(self, repo):
         self.repo = str(repo)
-        self.proc = subprocess.Popen(
+        self.proc = winhide.Popen(
             git_command(self.repo, "cat-file", "--batch"),
             stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL, env=git_environment())
@@ -222,7 +223,7 @@ def _analyze_batched(repo, baseline, cat):
         if branch == baseline:
             continue
         tip = heads[branch]
-        ancestry = subprocess.run(
+        ancestry = winhide.run(
             git_command(repo, "merge-base", "--all", base_head, tip),
             env=git_environment(), capture_output=True, check=False)
         if ancestry.returncode not in (0, 1):

@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import winhide
 from recoverable_run import run, verify_bundle, committed_bundle_path
 from test_archaeologist_adversarial import git
 
@@ -100,7 +101,7 @@ class AtomicBundleTests(unittest.TestCase):
         command = [sys.executable,
                    str(Path(__file__).resolve().parents[1] / "tools" / "recoverable_run.py"),
                    "--repo", str(self.repo), "--bundle", str(self.bundle), "--verify"]
-        result = subprocess.run(command, capture_output=True, text=True, check=True)
+        result = winhide.run(command, capture_output=True, text=True, check=True)
         self.assertEqual(json.loads(result.stdout), verify_bundle(self.repo, self.bundle))
 
     def test_modified_report_rejected(self):

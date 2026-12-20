@@ -15,3 +15,5 @@ __pycache__/
 /private/
 /state/
 /artifacts/
+build/
+*.egg-info/

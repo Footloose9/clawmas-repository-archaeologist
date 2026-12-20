@@ -1,0 +1,76 @@
+import json
+from pathlib import Path
+import subprocess
+import winhide
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import ra_cli
+
+
+class RaCliTests(unittest.TestCase):
+    def test_help_lists_subcommands(self):
+        p = winhide.run([sys.executable, str(ROOT / "tools" / "ra_cli.py"), "--help"],
+                           capture_output=True, text=True, timeout=30)
+        self.assertEqual(p.returncode, 0)
+        for name in ("analyze", "dossier", "restore", "verify", "portfolio", "report"):
+            self.assertIn(name, p.stdout)
+
+    def test_output_inside_source_rejected(self):
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td) / "repo"
+            repo.mkdir()
+            rc = ra_cli.main(["analyze", str(repo), "--out", str(repo / "out")])
+            self.assertEqual(rc, 2)
+            self.assertFalse((repo / "out").exists())
+
+    def test_verify_missing_marker_is_controlled_error(self):
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td) / "repo"
+            repo.mkdir()
+            rc = ra_cli.main(["verify", str(repo), "--bundle", str(Path(td) / "nope")])
+            self.assertEqual(rc, 2)
+
+    def test_portfolio_dispositions(self):
+        ok = {"analysis": {"succeeded": True},
+              "restoration": {"class": "skipped_below_branch_threshold", "status": "skipped"}}
+        self.assertEqual(ra_cli._classify_portfolio(ok), "success")
+        ok["restoration"] = {"class": "patch_series_produced", "status": "succeeded"}
+        self.assertEqual(ra_cli._classify_portfolio(ok), "needs_review")
+        ok["restoration"] = {"class": "sandbox_clone_failed", "status": "failed"}
+        self.assertEqual(ra_cli._classify_portfolio(ok), "failed_closed")
+        self.assertEqual(ra_cli._classify_portfolio({"analysis": {"succeeded": False}}),
+                         "failed_closed")
+
+    def test_dossier_disposition(self):
+        self.assertEqual(ra_cli._disposition(False, {"restoration_candidate": 1}), "failed_closed")
+        self.assertEqual(ra_cli._disposition(True, {"archive_content_equivalent": 1}), "success")
+        self.assertEqual(ra_cli._disposition(True, {"restoration_candidate": 1}), "needs_review")
+
+    def test_report_is_deterministic_from_corpora(self):
+        inputs = []
+        for label, name in (("local", "local_results.jsonl"),
+                            ("github_clone", "github_clone_results.jsonl")):
+            path = ROOT / "docs" / "validation" / name
+            if not path.is_file():
+                self.skipTest("validation corpus missing")
+            inputs += ["--corpus", "%s=%s" % (label, path)]
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "out"
+            rc = ra_cli.main(["report", *inputs, "--out-dir", str(out)])
+            self.assertEqual(rc, 0)
+            names = ["QUALIFICATION_REPORT.md", "validation/qualification_summary.json",
+                     "validation/case_studies.json", "validation/local_records.jsonl",
+                     "validation/github_clone_records.jsonl"]
+            first = {n: (out / n).read_bytes() for n in names}
+            rc = ra_cli.main(["report", *inputs, "--out-dir", str(out)])
+            self.assertEqual(rc, 0)
+            for n in names:
+                self.assertEqual((out / n).read_bytes(), first[n], n)
+
+
+if __name__ == "__main__":
+    unittest.main()

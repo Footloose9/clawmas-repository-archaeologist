@@ -1,4 +1,5 @@
 import subprocess
+import winhide
 import sys
 import tempfile
 import unittest
@@ -10,7 +11,7 @@ from generate_fixture import create
 
 
 def git(repo, *args):
-    return subprocess.run(
+    return winhide.run(
         ["git", "-C", str(repo), *args],
         check=True, capture_output=True, text=True
     ).stdout.strip()
@@ -72,7 +73,7 @@ class AncestryAndRelocationTests(unittest.TestCase):
             self.assertEqual((relocations[0]["from_path"], relocations[0]["to_path"]), ("engine.py", "modules/engine.py"))
             self.assertFalse(relocations[0]["rename_intent_proven"])
             self.assertEqual(
-                subprocess.run(
+                winhide.run(
                     ["git", "-C", str(root), "merge-base", "--is-ancestor", integrated_tip, "main"]
                 ).returncode, 0
             )

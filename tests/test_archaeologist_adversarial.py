@@ -1,5 +1,6 @@
 """Adversarial history cases. Synthetic repositories only; no recovery decisions executed."""
 import subprocess
+import winhide
 import sys
 import tempfile
 import unittest
@@ -10,7 +11,7 @@ from archaeologist_v2 import analyze
 
 
 def git(repo, *args):
-    return subprocess.run(["git", "-C", str(repo), *args],
+    return winhide.run(["git", "-C", str(repo), *args],
                           check=True, capture_output=True, text=True).stdout.strip()
 
 

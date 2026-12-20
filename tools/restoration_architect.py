@@ -20,6 +20,7 @@ import os
 import re
 import shutil
 import subprocess
+import winhide
 import sys
 import tempfile
 import time
@@ -37,7 +38,7 @@ def _git(cwd, *args, env=None, check=True):
     full_env.setdefault("GIT_TERMINAL_PROMPT", "0")
     if env:
         full_env.update(env)
-    result = subprocess.run([GIT, "-C", str(cwd), *args], capture_output=True,
+    result = winhide.run([GIT, "-C", str(cwd), *args], capture_output=True,
                             env=full_env, timeout=180)
     if check and result.returncode != 0:
         raise ValueError("git " + " ".join(args[:3]) + " failed: " +
@@ -182,7 +183,7 @@ def build_restoration(repo, bundle_path, output, *, branch="restoration/integrat
     started = time.time()
     manifest = None
     try:
-        clone = subprocess.run([GIT, "clone", "--quiet", "--no-hardlinks", "--no-checkout",
+        clone = winhide.run([GIT, "clone", "--quiet", "--no-hardlinks", "--no-checkout",
                                 str(repo), str(sandbox / "clone")],
                                capture_output=True, env=dict(os.environ, GIT_TERMINAL_PROMPT="0"),
                                timeout=300)
@@ -287,7 +288,7 @@ def build_restoration(repo, bundle_path, output, *, branch="restoration/integrat
         validation_ok = True
         if check:
             try:
-                run = subprocess.run(list(check), cwd=str(clone_dir), capture_output=True,
+                run = winhide.run(list(check), cwd=str(clone_dir), capture_output=True,
                                      text=True, timeout=timeout)
                 validation = {"command": list(check), "rc": run.returncode,
                               "ok": run.returncode == 0,

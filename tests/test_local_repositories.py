@@ -3,6 +3,7 @@ import importlib.util
 import os
 import shutil
 import subprocess
+import winhide
 import sys
 import tempfile
 import unittest
@@ -28,7 +29,7 @@ def _git_bin():
 
 
 def _git(cwd, *args):
-    return subprocess.run([_git_bin(), "-c", "safe.directory=*", "-c", "user.name=Test",
+    return winhide.run([_git_bin(), "-c", "safe.directory=*", "-c", "user.name=Test",
                            "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false",
                            "-C", str(cwd)] + list(args),
                           capture_output=True, text=True, timeout=60)

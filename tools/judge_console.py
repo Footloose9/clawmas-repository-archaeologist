@@ -17,6 +17,7 @@ import os
 import re
 import shutil
 import subprocess
+import winhide
 import sys
 import tempfile
 import threading
@@ -58,7 +59,7 @@ def _resolve_git_dir():
     base_env["PYTHONUNBUFFERED"] = "1"
     for cand in candidates:
         try:
-            probe = subprocess.run([cand, "--version"], capture_output=True, text=True,
+            probe = winhide.run([cand, "--version"], capture_output=True, text=True,
                                    timeout=15, env=base_env)
         except (OSError, subprocess.SubprocessError):
             continue
@@ -143,7 +144,7 @@ def _inspect_local_repo(path):
            if GIT_DIR else (shutil.which("git") or "git"))
 
     def run(*args, timeout=20):
-        return subprocess.run([git, "-c", "safe.directory=*", "-C", str(root), *args],
+        return winhide.run([git, "-c", "safe.directory=*", "-C", str(root), *args],
                               capture_output=True, text=True, timeout=timeout, env=env)
 
     try:
@@ -201,7 +202,7 @@ def run_job(job):
         else:
             job.emit({"type": "step", "step": 0, "label": "Synthetic repository fixture", "status": "start"})
             t0 = time.time()
-            r = subprocess.run(
+            r = winhide.run(
                 [sys.executable, str(TOOLS / "generate_judge_ground_truth.py"), "--repo", str(src)],
                 capture_output=True, text=True, timeout=180, env=_child_env(),
             )
@@ -220,7 +221,7 @@ def run_job(job):
                   "--output", str(out), "--baseline", job.baseline]
         if job.local:
             wf_cmd += ["--timeout", "900"]
-        proc = subprocess.Popen(
+        proc = winhide.Popen(
             wf_cmd,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
             env=_child_env(),
@@ -347,7 +348,7 @@ def _run_forge(job):
     work = Path(tempfile.mkdtemp(prefix="judge-forge-"))
     t0 = time.time()
     try:
-        r = subprocess.run(
+        r = winhide.run(
             [sys.executable, "-c", FORGE_SCRIPT, str(TOOLS), str(job.repo_path()), str(out), str(work)],
             capture_output=True, text=True, timeout=120, env=_child_env(),
         )
@@ -374,7 +375,7 @@ def _run_restore(job):
         shutil.rmtree(dest, ignore_errors=True)
     t0 = time.time()
     try:
-        r = subprocess.run(
+        r = winhide.run(
             [sys.executable, str(TOOLS / "restoration_architect.py"),
              "--repo", str(job.repo_path()), "--bundle", str(out / "evidence"),
              "--output", str(dest), "--timeout", str(600 if job.local else 120)],
@@ -405,7 +406,7 @@ def _run_verify(job):
     out = job.dir / "out"
     t0 = time.time()
     try:
-        r = subprocess.run(
+        r = winhide.run(
             [sys.executable, str(TOOLS / "recoverable_run.py"), "--repo", str(job.repo_path()),
              "--bundle", str(out / "evidence"), "--verify"],
             capture_output=True, text=True, timeout=(300 if job.local else 120), env=_child_env(),
