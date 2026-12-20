@@ -17,3 +17,7 @@ against the user's repositories and runs child Git processes hidden on Windows.
 - `ra series` works only in a temporary clone and removes it; the source is fingerprinted before and after.
 - `ra gate` only reads. It fails closed on missing, extra or altered files, false invariants, or evidence that no longer re-derives.
 - GitHub is not required. All four commands run against ordinary local Git repositories.
+
+## Evidence refresh
+
+Regenerating the qualification report from `docs/validation/local_results.jsonl` and `docs/validation/github_clone_results.jsonl` on 2026-12-20 reproduced `QUALIFICATION_REPORT.md` and all four files under `docs/validation/` byte-for-byte (349 repositories, 336 succeeded, 13 failed closed, 8 case studies).
