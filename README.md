@@ -180,6 +180,7 @@ uv venv .venv && uv pip install --python .venv/Scripts/python.exe .
 | `ra dossier REPO --out DIR` | One review bundle: evidence, verification log, restoration plan, patches, exhibit, manifest |
 | `ra portfolio REPO... --out DIR` | Local-only multi-repository run with ranked recovery index (`--scan DIR` or JSON list also accepted) |
 | `ra report --corpus LABEL=PATH --out-dir DIR` | Deterministic qualification report from run corpora |
+| `ra stress [--work-dir DIR --out DIR]` | Build a hostile local Git corpus and drive the read-only tools over it, fingerprinting every source before and after |
 
 `dossier` writes `manifest.json` with SHA-256 digests for every produced file,
 asserts that the source repository fingerprint is identical before and after,
@@ -189,5 +190,19 @@ For `verify` and `restore`, `BASE` is the published evidence root whose
 committed marker is `BASE.commit` (for example `DIR/evidence` with marker
 `DIR/evidence.commit`). On Windows, all console children of `ra` are launched
 with `CREATE_NO_WINDOW` so automation does not flash terminal windows.
+
+## Hostile-corpus stress run
+
+`ra stress` builds a set of deliberately awkward Git repositories on the local
+disk (spaces and Unicode in paths, a detached HEAD, a shallow clone, a broken
+linked-worktree pointer, bare and empty repositories, binary blobs, and a
+repository with hundreds of branches) and then drives `run_workflow` over each
+one. Every fixture is generated locally with Git; nothing is fetched over the
+network. Source repositories are fingerprinted before and after each attempt,
+and the report states whether each case was analysed, failed closed, or skipped
+without mutating the source. The default corpus includes an 851-branch
+repository, which is the slow case; pass `--only CASE` to run a subset while
+iterating. Results land in `stress_report.json` and `stress_records.jsonl`
+under the output directory, with raw per-case logs beside them.
 
 ## License

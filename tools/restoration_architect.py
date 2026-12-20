@@ -29,7 +29,20 @@ from pathlib import Path
 from recoverable_run import committed_bundle_path, verify_bundle
 
 SCHEMA = "clawmas.archaeologist.restoration.v1"
-GIT = shutil.which("git") or "git"
+def _git_executable():
+    if os.name == "nt":
+        for base in (os.environ.get("ProgramFiles"), os.environ.get("ProgramFiles(x86)"),
+                     os.environ.get("LOCALAPPDATA")):
+            if not base:
+                continue
+            for suffix in (("Git", "cmd", "git.exe"), ("Programs", "Git", "cmd", "git.exe")):
+                candidate = os.path.join(base, *suffix)
+                if os.path.isfile(candidate):
+                    return candidate
+    return shutil.which("git") or "git"
+
+
+GIT = _git_executable()
 ARCHIVE_GATES = ("NO_RECOVERY_REQUIRED_BY_ANCESTRY", "REVIEW_HISTORY_ONLY")
 
 

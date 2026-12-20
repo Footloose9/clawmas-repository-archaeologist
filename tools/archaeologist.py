@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import winhide
 from pathlib import Path
@@ -19,13 +20,32 @@ def git_environment():
     return env
 
 
+def git_executable():
+    """Resolve a Git binary this process can launch, preferring native Git.
+
+    On Windows a PATH entry can be a store-aliased shim that CreateProcess
+    refuses (WinError 5). Prefer the machine's native installation and fall
+    back to PATH only when no native copy is found.
+    """
+    if os.name == "nt":
+        for base in (os.environ.get("ProgramFiles"), os.environ.get("ProgramFiles(x86)"),
+                     os.environ.get("LOCALAPPDATA")):
+            if not base:
+                continue
+            for suffix in (("Git", "cmd", "git.exe"), ("Programs", "Git", "cmd", "git.exe")):
+                candidate = os.path.join(base, *suffix)
+                if os.path.isfile(candidate):
+                    return candidate
+    return shutil.which("git") or "git"
+
+
 def git_command(repo, *args):
     # Trust exactly the repository being inspected. On Windows a checkout can be
     # owned by another local principal (for example a sandbox account), which
     # makes Git refuse to run unless that path is listed as safe. A relative or
     # symlinked path would not match, so pass the resolved absolute path.
     trusted = os.path.abspath(str(repo))
-    return ["git", "-c", "safe.directory=" + trusted, "-C", str(repo), *args]
+    return [git_executable(), "-c", "safe.directory=" + trusted, "-C", str(repo), *args]
 
 
 def git(repo, *args):

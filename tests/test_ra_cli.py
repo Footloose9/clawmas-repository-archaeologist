@@ -16,7 +16,7 @@ class RaCliTests(unittest.TestCase):
         p = winhide.run([sys.executable, str(ROOT / "tools" / "ra_cli.py"), "--help"],
                            capture_output=True, text=True, timeout=30)
         self.assertEqual(p.returncode, 0)
-        for name in ("analyze", "dossier", "restore", "verify", "portfolio", "report"):
+        for name in ("analyze", "dossier", "restore", "verify", "portfolio", "report", "stress"):
             self.assertIn(name, p.stdout)
 
     def test_output_inside_source_rejected(self):

@@ -401,6 +401,26 @@ def cmd_report(a):
     return proc.returncode
 
 
+def cmd_stress(a):
+    work = Path(a.work_dir).resolve()
+    out = Path(a.out).resolve() if a.out else work / "report"
+    if not (work / "manifest.json").is_file():
+        proc = _run("stress_corpus.py", ["build", "--work-dir", work,
+                                         "--many-branches", a.many_branches],
+                    echo=True, timeout=a.build_timeout)
+        if proc.returncode != 0:
+            return proc.returncode
+    args = ["run", "--work-dir", work, "--out", out,
+            "--timeout", a.timeout, "--restore-timeout", a.restore_timeout]
+    if a.only:
+        args += ["--only", *a.only]
+    proc = _run("stress_corpus.py", args, echo=True)
+    if proc.returncode != 0:
+        raise CliError("stress corpus reported failures (exit %s); see %s" % (
+            proc.returncode, out / "stress_report.json"))
+    return 0
+
+
 def build_parser():
     p = argparse.ArgumentParser(prog="ra", description=(
         "Repository Archaeologist: local-only Git recovery evidence, restoration "
@@ -461,6 +481,16 @@ def build_parser():
     q.add_argument("--corpus", action="append", required=True, metavar="LABEL=PATH")
     q.add_argument("--out-dir", required=True, type=Path)
     q.set_defaults(func=cmd_report)
+
+    q = sub.add_parser("stress", help="build and run the hostile local repository stress corpus")
+    q.add_argument("--work-dir", required=True, type=Path)
+    q.add_argument("--out", type=Path, default=None)
+    q.add_argument("--many-branches", type=int, default=850)
+    q.add_argument("--only", nargs="+", default=None, help="run only named stress cases")
+    q.add_argument("--timeout", type=int, default=120)
+    q.add_argument("--restore-timeout", type=int, default=90)
+    q.add_argument("--build-timeout", type=int, default=300)
+    q.set_defaults(func=cmd_stress)
     return p
 
 
