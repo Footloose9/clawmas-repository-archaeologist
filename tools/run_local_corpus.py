@@ -29,6 +29,23 @@ from collections import defaultdict
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent
+MAX_WORKERS = 8          # hard cap: protects the host from accidental worker floods
+DEFAULT_WORKERS = 2
+DEFAULT_SCAN_WORKERS = 4
+
+
+def worker_count(value):
+    """argparse type: positive worker count, capped to protect the host."""
+    try:
+        n = int(value)
+    except (TypeError, ValueError):
+        raise argparse.ArgumentTypeError("worker count must be an integer")
+    if n < 1 or n > MAX_WORKERS:
+        raise argparse.ArgumentTypeError(
+            "worker count must be between 1 and %d (host protection cap)" % MAX_WORKERS)
+    return n
+
+
 PRUNE = {
     "AppData", "node_modules", ".venv", "venv", "site-packages", "target",
     "$Recycle.Bin", "Windows", "Program Files", "Program Files (x86)", "ProgramData",
@@ -124,8 +141,9 @@ def baseline_for(info):
     return names[0]
 
 
-def select(repos, min_branches, max_branches, probes=None, allow_bad=False):
+def select(repos, min_branches, max_branches, probes=None, allow_bad=False, workers=DEFAULT_SCAN_WORKERS):
     """Collapse duplicate copies and return one working-tree representative each."""
+    workers = max(1, min(int(workers), MAX_WORKERS))
     probes = {} if probes is None else probes
     groups = defaultdict(list)
     pending = []
@@ -139,9 +157,9 @@ def select(repos, min_branches, max_branches, probes=None, allow_bad=False):
         else:
             probes[p] = info
     if pending:
-        print("probing %d repositories with 12 workers..." % len(pending), flush=True)
+        print("probing %d repositories with %d workers..." % (len(pending), workers), flush=True)
         t0 = time.time()
-        with concurrent.futures.ThreadPoolExecutor(max_workers=12) as pool:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
             for n, (p, info) in enumerate(zip(pending, pool.map(probe, pending)), 1):
                 probes[p] = info
                 if n % 100 == 0 or n == len(pending):
@@ -289,7 +307,11 @@ def main():
     p.add_argument("--min-branches", type=int, default=1)
     p.add_argument("--max-branches", type=int, default=None)
     p.add_argument("--limit", type=int, default=0, help="run at most N repositories (0 = all)")
-    p.add_argument("--workers", type=int, default=2)
+    p.add_argument("--workers", type=worker_count, default=DEFAULT_WORKERS,
+                   help="concurrent repositories (default %d, max %d)" % (DEFAULT_WORKERS, MAX_WORKERS))
+    p.add_argument("--scan-workers", type=worker_count, default=DEFAULT_SCAN_WORKERS,
+                   help="concurrent repository probes during discovery (default %d, max %d)"
+                        % (DEFAULT_SCAN_WORKERS, MAX_WORKERS))
     p.add_argument("--timeout", type=float, default=600.0, help="per-step timeout passed to run_workflow")
     p.add_argument("--restore-timeout", type=float, default=300.0)
     p.add_argument("--restore-min-branches", type=int, default=0,
@@ -320,7 +342,8 @@ def main():
         if k in repo_set and "valid" in v:
             kept[k] = v
     probes = kept
-    chosen, probes = select(repo_set, a.min_branches, a.max_branches, probes, allow_bad=bool(a.repos_from))
+    chosen, probes = select(repo_set, a.min_branches, a.max_branches, probes,
+                            allow_bad=bool(a.repos_from), workers=a.scan_workers)
     inventory_path.write_text(json.dumps(probes, indent=0), encoding="utf-8")
     if a.limit:
         chosen = chosen[:a.limit]

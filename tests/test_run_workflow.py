@@ -104,7 +104,7 @@ class RunWorkflowTests(unittest.TestCase):
     def test_failing_step_records_partial_evidence(self):
         out = self._out("wf_fail_step")
         fake = mock.Mock(returncode=1)
-        with mock.patch.object(run_workflow.subprocess, "run", return_value=fake):
+        with mock.patch.object(run_workflow.winhide, "run", return_value=fake):
             code = self._main(out)
         self.assertEqual(code, 1)
         summary = json.loads((out / "workflow.json").read_text(encoding="utf-8"))
@@ -115,7 +115,7 @@ class RunWorkflowTests(unittest.TestCase):
 
     def test_launch_error_recorded_not_lost(self):
         out = self._out("wf_launch_err")
-        with mock.patch.object(run_workflow.subprocess, "run",
+        with mock.patch.object(run_workflow.winhide, "run",
                                side_effect=OSError("spawn failed")):
             code = self._main(out)
         self.assertEqual(code, 1)
@@ -129,7 +129,7 @@ class RunWorkflowTests(unittest.TestCase):
     def test_timeout_state_preserved(self):
         out = self._out("wf_timeout")
         timeout_error = subprocess.TimeoutExpired(["fake-step"], timeout=1)
-        with mock.patch.object(run_workflow.subprocess, "run", side_effect=timeout_error):
+        with mock.patch.object(run_workflow.winhide, "run", side_effect=timeout_error):
             code = self._main(out, timeout=1)
         self.assertEqual(code, 1)
         summary = json.loads((out / "workflow.json").read_text(encoding="utf-8"))
@@ -151,7 +151,7 @@ class RunWorkflowTests(unittest.TestCase):
                 raise item
             return item
 
-        with mock.patch.object(run_workflow.subprocess, "run", side_effect=effect):
+        with mock.patch.object(run_workflow.winhide, "run", side_effect=effect):
             code = self._main(out)
         self.assertEqual(code, 1)
         summary = json.loads((out / "workflow.json").read_text(encoding="utf-8"))

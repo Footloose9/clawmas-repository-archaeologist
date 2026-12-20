@@ -38,6 +38,9 @@ STEP_FILES = (
 )
 JOBS = {}
 JOBS_LOCK = threading.Lock()
+RUN_SLOT = threading.BoundedSemaphore(1)   # one analysis job at a time per console
+JOB_DEADLINE_LOCAL = 1200                  # seconds; outer watchdog, not just inner --timeout
+JOB_DEADLINE_FIXTURE = 600
 _GIT_PROBED = False
 GIT_DIR = None
 
@@ -98,6 +101,7 @@ class Job:
         self.done = False
         self.rc = None
         self.cond = threading.Condition()
+        self.op_lock = threading.Lock()     # serialises analysis/restore/verify/forge per job
         self.published = set()
         self.started = time.time()
         self.source = None          # absolute path to a real local repository, if any
@@ -189,9 +193,22 @@ def _pump(stream, job, step):
 
 
 def run_job(job):
+    if not job.op_lock.acquire(blocking=False):
+        job.emit({"type": "error", "message": "another operation is already running for this job"})
+        job.emit({"type": "done", "rc": 1, "seconds": 0.0, "success": False, "job": job.id})
+        job.finish(1)
+        return
+    try:
+        _run_job_body(job)
+    finally:
+        job.op_lock.release()
+
+
+def _run_job_body(job):
     job.started = time.time()
     src = job.repo_path()
     out = job.dir / "out"
+    proc = None
     try:
         if job.local:
             job.emit({"type": "step", "step": 0, "label": "Local Git repository inspection (read-only)", "status": "start"})
@@ -228,7 +245,13 @@ def run_job(job):
         )
         pump = threading.Thread(target=_pump, args=(proc.stdout, job, 1), daemon=True)
         pump.start()
+        deadline = time.time() + (JOB_DEADLINE_LOCAL if job.local else JOB_DEADLINE_FIXTURE)
+        timed_out = False
         while proc.poll() is None:
+            if time.time() > deadline:
+                timed_out = True
+                proc.kill()           # terminates the whole job-object tree
+                break
             if out.is_dir():
                 for name, step, label in STEP_FILES:
                     key = (step, name)
@@ -238,6 +261,16 @@ def run_job(job):
                                   "file": name})
             time.sleep(0.08)
         pump.join(timeout=2)
+        if timed_out:
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                pass
+            job.emit({"type": "error", "message": "analysis exceeded the console watchdog (%ds); process tree terminated" % int(deadline - job.started)})
+            job.emit({"type": "done", "rc": 1, "seconds": round(time.time() - job.started, 2),
+                      "success": False, "job": job.id})
+            job.finish(1)
+            return
         if out.is_dir():
             for name, step, label in STEP_FILES:
                 key = (step, name)
@@ -255,10 +288,19 @@ def run_job(job):
                   "success": bool(wf and wf.get("success")), "job": job.id})
         job.finish(rcf)
     except Exception as exc:  # pragma: no cover - defensive
+        if proc is not None and proc.poll() is None:
+            proc.kill()
         job.emit({"type": "error", "message": f"{type(exc).__name__}: {exc}"})
         job.emit({"type": "done", "rc": 1, "seconds": round(time.time() - job.started, 2),
                   "success": False, "job": job.id})
         job.finish(1)
+
+
+def _run_and_release(job):
+    try:
+        run_job(job)
+    finally:
+        RUN_SLOT.release()
 
 
 def _stage(out):
@@ -502,39 +544,52 @@ class Handler(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         body = self._body()
         if url.path == "/api/run":
-            repo_arg = (body.get("repo") or "").strip() if isinstance(body, dict) else ""
-            tmp = tempfile.mkdtemp(prefix="judge-console-")
-            job = Job(tmp)
-            job.started = time.time()
-            if repo_arg:
-                try:
-                    root, baseline, branches, head = _inspect_local_repo(repo_arg)
-                except ValueError as exc:
-                    shutil.rmtree(tmp, ignore_errors=True)
-                    return self._json({"ok": False, "error": str(exc)}, 400)
-                # The console's own scratch directory must never live inside the source.
-                if job.dir.resolve() == root or root in job.dir.resolve().parents:
-                    shutil.rmtree(tmp, ignore_errors=True)
-                    return self._json({"ok": False, "error": "refusing: scratch directory lies inside the source repository"}, 400)
-                job.source = str(root)
-                job.local = True
-                job.baseline = baseline
-                job.branch_names = branches
-            with JOBS_LOCK:
-                JOBS[job.id] = job
-            threading.Thread(target=run_job, args=(job,), daemon=True).start()
+            if not RUN_SLOT.acquire(blocking=False):
+                return self._json({"ok": False, "error": "an analysis is already running; wait for it to finish"}, 429)
+            try:
+                repo_arg = (body.get("repo") or "").strip() if isinstance(body, dict) else ""
+                tmp = tempfile.mkdtemp(prefix="judge-console-")
+                job = Job(tmp)
+                job.started = time.time()
+                if repo_arg:
+                    try:
+                        root, baseline, branches, head = _inspect_local_repo(repo_arg)
+                    except ValueError as exc:
+                        shutil.rmtree(tmp, ignore_errors=True)
+                        RUN_SLOT.release()
+                        return self._json({"ok": False, "error": str(exc)}, 400)
+                    # The console's own scratch directory must never live inside the source.
+                    if job.dir.resolve() == root or root in job.dir.resolve().parents:
+                        shutil.rmtree(tmp, ignore_errors=True)
+                        RUN_SLOT.release()
+                        return self._json({"ok": False, "error": "refusing: scratch directory lies inside the source repository"}, 400)
+                    job.source = str(root)
+                    job.local = True
+                    job.baseline = baseline
+                    job.branch_names = branches
+                with JOBS_LOCK:
+                    JOBS[job.id] = job
+            except BaseException:
+                RUN_SLOT.release()
+                raise
+            threading.Thread(target=_run_and_release, args=(job,), daemon=True).start()
             return self._json({"id": job.id})
         jid = body.get("id", "")
         with JOBS_LOCK:
             job = JOBS.get(jid)
         if not job:
             return self._json({"ok": False, "error": "unknown job"}, 404)
-        if url.path == "/api/verify":
-            return self._json(_run_verify(job))
-        if url.path == "/api/forge":
-            return self._json(_run_forge(job))
-        if url.path == "/api/restore":
-            return self._json(_run_restore(job))
+        if url.path in ("/api/verify", "/api/forge", "/api/restore"):
+            if not job.op_lock.acquire(blocking=False):
+                return self._json({"ok": False, "error": "another operation is still running for this job"}, 409)
+            try:
+                if url.path == "/api/verify":
+                    return self._json(_run_verify(job))
+                if url.path == "/api/forge":
+                    return self._json(_run_forge(job))
+                return self._json(_run_restore(job))
+            finally:
+                job.op_lock.release()
         return self._send(404, b"not found", "text/plain")
 
     def _asset(self, name, ctype):
@@ -576,6 +631,21 @@ class Handler(BaseHTTPRequestHandler):
             return
 
 
+def prune_stale_jobs(max_age_seconds=24 * 3600):
+    """Remove old console scratch directories so repeated use cannot pile them up."""
+    root = Path(tempfile.gettempdir())
+    removed = 0
+    cutoff = time.time() - max_age_seconds
+    for entry in root.glob("judge-console-*"):
+        try:
+            if entry.is_dir() and entry.stat().st_mtime < cutoff:
+                shutil.rmtree(entry, ignore_errors=True)
+                removed += 1
+        except OSError:
+            continue
+    return removed
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--host", default="127.0.0.1", help="loopback only")
@@ -586,6 +656,9 @@ def main(argv=None):
         raise SystemExit("judge console is loopback-only; refusing non-local host")
     if not ASSETS.is_dir():
         raise SystemExit(f"missing console assets: {ASSETS}")
+    removed = prune_stale_jobs()
+    if removed:
+        print(f"pruned {removed} stale console scratch director{'y' if removed == 1 else 'ies'}")
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     server.daemon_threads = True
     url = f"http://127.0.0.1:{args.port}/"

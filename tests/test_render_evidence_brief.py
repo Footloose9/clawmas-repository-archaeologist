@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import winhide
 from generate_fixture import create
 from recoverable_run import run, committed_bundle_path
 from render_evidence_brief import render, main
@@ -30,7 +31,7 @@ class EvidenceExhibitTests(unittest.TestCase):
             self.assertNotIn("<script", html)
             self.assertNotIn("http://", html)
             self.assertNotIn("https://", html)
-            self.assertEqual("", __import__("subprocess").run(
+            self.assertEqual("", winhide.run(
                 ["git", "-C", str(repo), "status", "--porcelain"],
                 capture_output=True, text=True, check=True).stdout.strip())
 
