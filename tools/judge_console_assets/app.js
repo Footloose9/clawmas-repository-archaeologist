@@ -64,6 +64,8 @@ async function startRun() {
   $("runBtn").disabled = true;
   $("verifyBtn").disabled = true;
   $("forgeBtn").disabled = true;
+  $("restoreBtn").disabled = true;
+  $("restoreOut").innerHTML = '<div class="hint">Run the analysis, then distil its verified bundle into working structure.</div>';
   $("proofOut").innerHTML = "";
   $("exhibitLink").classList.add("hidden");
   $("log").innerHTML = "";
@@ -154,6 +156,7 @@ async function finishRun(success, failure, ev) {
   state.report = payload.report;
   $("verifyBtn").disabled = false;
   $("forgeBtn").disabled = false;
+  $("restoreBtn").disabled = false;
   populate(payload);
 }
 
@@ -549,8 +552,73 @@ async function forgeTest() {
   $("forgeBtn").disabled = false;
 }
 
+async function restorePlan() {
+  const out = $("restoreOut");
+  out.innerHTML = "";
+  $("restoreBtn").disabled = true;
+  out.appendChild(verdict("", "Distilling the verified census into restoration dispositions…", "restoration_architect.py · trial merges in a disposable clone only"));
+  let res;
+  try {
+    const r = await fetch("/api/restore", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: state.job }) });
+    res = await r.json();
+  } catch (err) {
+    out.innerHTML = ""; out.appendChild(verdict("bad", "Console request failed", String(err)));
+    $("restoreBtn").disabled = false; return;
+  }
+  out.innerHTML = "";
+  if (!res.ok) {
+    out.appendChild(verdict("bad", "Restoration plan failed · rc=" + res.rc, (res.error || "unknown error").slice(0, 600)));
+    $("restoreBtn").disabled = false; return;
+  }
+  const m = res.manifest;
+  const device = m.integration;
+  out.appendChild(verdict("pass", "Restoration plan produced · " + res.seconds + "s",
+    "integrated: " + (device.integrated_branches.join(", ") || "none") + " · changed files: " +
+    (device.changed_files.join(", ") || "none") + " · cumulative patch reproduces tree " + device.tree.slice(0, 12) + "…"));
+  const note = el("div", "bp-note",
+    "Source repository mutated: " + (m.invariants.source_repository_mutated ? "YES" : "no") +
+    " · fingerprint equal before/after: " + (m.invariants.source_fingerprint_before === m.invariants.source_fingerprint_after) +
+    " · auto-merge in source: " + m.invariants.auto_merge_in_source + " · auto-delete in source: " + m.invariants.auto_delete_in_source +
+    ". Patches are proposals for owner review; nothing was merged, moved or deleted in the examined repository.");
+  out.appendChild(note);
+  const table = el("table", "rtable");
+  const head = el("tr", "");
+  ["Branch", "Gate", "Disposition", "Evidence-backed reason", "Patch"].forEach((t) => head.appendChild(el("th", "", t)));
+  table.appendChild(head);
+  for (const e of m.entries) {
+    const row = el("tr", "");
+    row.appendChild(el("td", "", e.branch));
+    const gate = el("td", "");
+    gate.appendChild(el("span", "badge " + gateClass(e.recovery_review_gate), gateLabel(e.recovery_review_gate)));
+    row.appendChild(gate);
+    const disp = el("td", "");
+    disp.appendChild(el("span", "badge " + (e.disposition === "restoration_candidate" ? "teal" : e.disposition.startsWith("archive") ? "gray" : "amber"), e.disposition));
+    row.appendChild(disp);
+    row.appendChild(el("td", "", e.reason + (e.conflict_paths && e.conflict_paths.length ? " · conflicts: " + e.conflict_paths.join(", ") : "")));
+    const pc = el("td", "");
+    if (e.patch) {
+      const a = el("a", "", e.patch.replace("patches/", ""));
+      a.href = "/api/patch?id=" + encodeURIComponent(state.job) + "&name=" + encodeURIComponent(e.patch.replace("patches/", ""));
+      a.target = "_blank"; a.rel = "noopener";
+      pc.appendChild(a);
+    } else { pc.textContent = "—"; }
+    row.appendChild(pc);
+    table.appendChild(row);
+  }
+  out.appendChild(table);
+  const cum = el("div", "proof");
+  const link = el("a", "", "Download cumulative patch · restoration-integration.patch");
+  link.href = "/api/patch?id=" + encodeURIComponent(state.job) + "&name=restoration-integration.patch";
+  link.target = "_blank"; link.rel = "noopener";
+  cum.appendChild(link);
+  out.appendChild(cum);
+  logLine("proof", "restoration plan: " + JSON.stringify(m.summary), "ok");
+  $("restoreBtn").disabled = false;
+}
+
 /* ---------- wire up ---------- */
 $("runBtn").addEventListener("click", startRun);
 $("verifyBtn").addEventListener("click", verifyNow);
 $("forgeBtn").addEventListener("click", forgeTest);
+$("restoreBtn").addEventListener("click", restorePlan);
 setInterval(() => { if (state.started && $("statusPill").classList.contains("running")) tickTimer(); }, 200);

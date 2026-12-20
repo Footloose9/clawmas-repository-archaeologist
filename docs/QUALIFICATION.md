@@ -92,8 +92,8 @@ Official challenge: https://dev.to/challenges/openclaw-2026-12-16
   `execution_receipt.py` (`sha256 9930e14dc7a004b94c5a42cd8a682d38705b8b3c5c4afdc2a59415ff41b0fc81`) exposes `verify_persisted_receipt` for the
   chain check.
 - `tests/test_rederivation.py` adds two adversarial tests (self-consistent forgery rejected; post-commit repository
-  change rejected). Full Linux suite: **77 passed, 0 failed, 0 skipped**.
-- `tools/judge_console.py` (`sha256 b83f93aac298537b8fc26699c1aaf983b9bcf7d63f8f6d87ca4ab71ee0e5bd8c`) and `tools/judge_console_assets/`
+  change rejected). Full Linux suite at R225: **77 passed, 0 failed, 0 skipped** (R226 below records the current 83-test suite).
+- `tools/judge_console.py` (`sha256 b83f93aac298537b8fc26699c1aaf983b9bcf7d63f8f6d87ca4ab71ee0e5bd8c`; superseded by R226 below) and `tools/judge_console_assets/`
   (`index.html 0d45b44695cd6f4180ffad0a27b4d858f02357b8036ccab895a089a811ac5604`, `app.js 86f2cebaab12c64aa2197da27fbbcf676d400ceffde132f3ba2ac3d6cbbdd2c5`,
   `style.css 2be87040e7c45f3204eaa6c73e7f002a4f1f894a46499c9673be2911ef486e25`) provide a stdlib-only, loopback-only live presentation
   console (`python tools/judge_console.py --open`). It invokes only the official scripts in a private temporary
@@ -102,3 +102,40 @@ Official challenge: https://dev.to/challenges/openclaw-2026-12-16
   200, verify exit 0, forgery verdict `REJECTED` (`chain_self_consistent: true`, `rederived_ok: false`).
 - Receipt defaults remain `native_execution_verified=false` and `authority_attested=false`. No agent-directed
   OpenClaw `exec` loop is claimed. Public push and submission remain pending explicit owner approval.
+
+## R226 Restoration Architect (the Yang) and live-plan console
+
+The archaeology stage is complemented by a separate restoration stage that turns each verified fossil into an actionable, evidence-backed disposition.
+
+- New `tools/restoration_architect.py` (`sha256 9f935aa6310d49c2094518b1dbbb05989e68d8eba0eb2150d38f511ed37eb6f3`),
+  schema `clawmas.archaeologist.restoration.v1`. It refuses to run unless `verify_bundle(..., rederive=True)`
+  re-verifies the committed bundle against the live repository, and refuses an `--output` inside the source
+  repository. Every trial merge/cherry-pick/apply happens in a disposable clone under a private temp directory;
+  source HEAD/refs are SHA-256 fingerprinted before and after (`source_repository_mutated: false`, fingerprint
+  unchanged). It emits `manifest.json`, `RESTORATION.md` and `patches/`, including a per-branch patch for each
+  candidate and a cumulative `restoration-integration.patch` that is proven by resetting the disposable clone to
+  baseline, applying it, and matching the resulting tree hash to the trial-integrated tree.
+- Dispositions on the ten-branch judge fixture: `restoration_candidate` 2 (`same-path-conflict`, `unique-feature`),
+  `candidate_for_human_choice` 2 (`parallel-alt-a`, `parallel-alt-b`; standalone candidates, never auto-chosen),
+  `requires_human_merge_resolution` 1 (`diverged-feature`; conflicts `src/core.py`),
+  `archive_content_equivalent` 2 (`exact-duplicate`, `exact-relocation`), `archive_no_restoration` 3
+  (`ancestor-snapshot`, `history-reverted`, `same-head`). Integration tree
+  `cbab41693c4ba03ff9d26e435df369d9a61fbcc5`; changed files `features/search.py`, `src/core.py`; invariant
+  `auto_merge_in_source: false`, `auto_delete_in_source: false`, `human_application_required: true`.
+- Independent reproduction: applying `patches/restoration-integration.patch` to a fresh clone of baseline
+  `01fd4da19e015816a3c760879a1bbb9b4c1e5658` and running `git write-tree` yields the identical tree hash
+  `cbab4169…`; `--check "python3 -m compileall -q src features plugins"` exits 0 in the restored clone;
+  a forged bundle exits 2 with `Report content differs from live re-derivation`; an `--output` inside the source
+  exits 2 with `output must be separate from source`. Scope boundary: patches carry literal branch content and
+  are not semantic conflict resolutions; conflicts remain for a human.
+- `tests/test_restoration_architect.py` (`sha256 90de716693d327eaa645057e8fe744f229b103c82dfd277bb3eccb3e2ce79663`)
+  adds six tests. Full Linux suite: **83 passed, 0 failed, 0 skipped** (WSL Ubuntu, 45.8 s).
+- `tools/judge_console.py` (`sha256 577e7282e1a9dcdebb3ebc797c95b30adc7c81f4d4f5d991e5d93ed1a10f684a`) and assets
+  (`index.html 4a84efde0ecc3b1f35133b946ca10e557d9a79ed3bc7b17ee506af3edc359d63`,
+  `app.js 7dd1643822992a92841288c028b34e1c04de367b07eec054e0125a2202567a7c`,
+  `style.css bef25fa912dc3dcd09d54045781cdb8a03e9999cfa07e98994fce443645cb632`) gain a **Distil restoration
+  plan** action (`POST /api/restore`) that runs the official architect on the job's own verified bundle and
+  renders the disposition table with patch downloads (`GET /api/patch`, filename-validated, confined to the
+  job's `restoration/patches/`). Native Windows smoke: run succeeded with 11 streamed events, restore exited 0 in
+  12.65 s, summary matched the counts above, integration tree matched, `restoration-integration.patch` served
+  (353 bytes), traversal-style patch names refused with 404. Source repository still never mutated.

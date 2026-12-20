@@ -14,6 +14,7 @@ Usage::
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -246,6 +247,43 @@ def _run_forge(job):
         shutil.rmtree(work, ignore_errors=True)
 
 
+def _run_restore(job):
+    """Run the official restoration architect on this job's verified bundle."""
+    out = job.dir / "out"
+    if _stage(out) is None:
+        return {"ok": False, "error": "no committed bundle yet"}
+    dest = job.dir / "restoration"
+    if dest.exists():
+        shutil.rmtree(dest, ignore_errors=True)
+    t0 = time.time()
+    try:
+        r = subprocess.run(
+            [sys.executable, str(TOOLS / "restoration_architect.py"),
+             "--repo", str(job.dir / "source"), "--bundle", str(out / "evidence"),
+             "--output", str(dest)],
+            capture_output=True, text=True, timeout=300,
+        )
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "error": "restoration timed out"}
+    manifest_path = dest / "manifest.json"
+    if r.returncode != 0 or not manifest_path.is_file():
+        return {"ok": False, "rc": r.returncode, "error": (r.stderr or r.stdout or "").strip()[-800:]}
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    return {"ok": True, "rc": r.returncode, "seconds": round(time.time() - t0, 2),
+            "manifest": manifest,
+            "markdown": (dest / "RESTORATION.md").read_text(encoding="utf-8")}
+
+
+def _run_patch(job, name):
+    base = job.dir / "restoration" / "patches"
+    if (not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9._-]+[.]patch", name)):
+        return None
+    target = (base / name).resolve()
+    if target.parent != base.resolve() or not target.is_file():
+        return None
+    return target.read_bytes()
+
+
 def _run_verify(job):
     out = job.dir / "out"
     t0 = time.time()
@@ -322,6 +360,14 @@ class Handler(BaseHTTPRequestHandler):
             if not job:
                 return self._json({"ready": False}, 404)
             return self._json(bundle_payload(job))
+        if path == "/api/patch":
+            job = self._job(qs)
+            if not job:
+                return self._send(404, b"unknown job", "text/plain")
+            data = _run_patch(job, (qs.get("name") or [""])[0])
+            if data is None:
+                return self._send(404, b"patch not found", "text/plain")
+            return self._send(200, data, "text/x-diff; charset=utf-8")
         if path == "/api/exhibit":
             job = self._job(qs)
             exhibit = job.dir / "out" / "exhibit.html" if job else None
@@ -352,6 +398,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(_run_verify(job))
         if url.path == "/api/forge":
             return self._json(_run_forge(job))
+        if url.path == "/api/restore":
+            return self._json(_run_restore(job))
         return self._send(404, b"not found", "text/plain")
 
     def _asset(self, name, ctype):

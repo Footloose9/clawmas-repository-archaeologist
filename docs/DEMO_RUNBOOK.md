@@ -99,3 +99,26 @@ python tools/judge_console.py --open     # loopback only: http://127.0.0.1:8765
 If a live console cannot be used, record the same sequence; never present a staged fake. The console does not
 change the receipt's `native_execution_verified=false` / `authority_attested=false` flags and makes no network
 requests.
+
+## Judge console and restoration plan (R226)
+
+Zero-install presentation (Python 3.10+ and Git only, loopback only):
+
+```sh
+python tools/judge_console.py --open        # http://127.0.0.1:8765
+```
+
+1. **Run live analysis** — builds the ten-branch fixture, runs the official wrapper and evidence commit, streams real steps.
+2. **Verify** — re-runs `recoverable_run.py --verify` against the committed bundle.
+3. **Tamper test** — in a scratch copy, flips review gates and recomputes report, receipt and commit digests so the chain is self-consistent; the re-deriving verifier still rejects it (`Report content differs from live re-derivation`).
+4. **Distil restoration plan (the Yang)** — runs `tools/restoration_architect.py` on that same verified bundle in a disposable clone and shows one disposition per branch with downloadable patches; the source repository fingerprint must be unchanged.
+
+Command-line equivalent for the restoration stage, reusing the bundle created above:
+
+```sh
+python tools/restoration_architect.py --repo <demo-root>/source --bundle <demo-root>/evidence --output <demo-root>/restoration
+```
+
+Expected: exit 0; `manifest.json`, `RESTORATION.md`, `patches/`; 10 dispositions (2 restoration_candidate, 2 candidate_for_human_choice, 1 requires_human_merge_resolution, 2 archive_content_equivalent, 3 archive_no_restoration); `source_repository_mutated: false`. Application of any patch is a human decision; patches are literal branch content, not semantic conflict resolutions.
+
+Recorded R226 timings (WSL Ubuntu): full suite 83 tests 45.8 s; native Windows console live run 38.3 s including fixture generation, restore 12.7 s. Do not present these as universal benchmarks.

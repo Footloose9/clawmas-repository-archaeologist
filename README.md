@@ -56,8 +56,33 @@ The console is stdlib-only (`http.server.ThreadingHTTPServer`, bound to loopback
 - **Verify** — re-runs `recoverable_run.py --verify` against the committed bundle and shows the exit code and output.
 - **Tamper test** — copies the bundle to a scratch directory, flips every `MANUAL_REVIEW_OF_UNMERGED_HISTORY` gate to `NO_RECOVERY_REQUIRED_BY_ANCESTRY`, recomputes the report, receipt and commit digests so the whole hash chain is self-consistent, and then runs `--verify`. Because verification now re-derives the report from the live repository, the forgery is rejected with `Report content differs from live re-derivation` while the chain itself still validates.
 - **Open exhibit** — loads the generated offline HTML evidence brief in a new tab.
+- **Distil restoration plan (the Yang)** — invokes `tools/restoration_architect.py` on the job's own verified bundle and shows a disposition table for every branch, with downloadable candidate patches and the cumulative integration patch.
 
 The console reports the receipt's own honest flags (`native_execution_verified=false`, `authority_attested=false`); it does not claim cryptographic attestation.
+
+
+
+## Restoration Architect: the Yang
+
+Archaeology establishes what the past contains. Restoration decides what, if anything, should be done about it — without doing it on the owner's behalf. `tools/restoration_architect.py` is a separate post-archaeology stage: it consumes a committed evidence bundle only after `verify_bundle(..., rederive=True)` re-verifies it against the live repository, then distils every branch in the census into a concrete disposition.
+
+| Disposition | Meaning | Artifact |
+|---|---|---|
+| `restoration_candidate` | commits absent from the baseline, cleanly trial-integrated | per-branch patch, included in the cumulative patch |
+| `candidate_for_human_choice` | byte-equivalent alternatives on different branches | one standalone candidate patch per branch; never auto-chosen |
+| `requires_human_merge_resolution` | trial merge conflicts | conflict paths and merge detail; nothing forced |
+| `archive_content_equivalent` | content already present (duplicate or relocated) | evidence-backed reason, no patch |
+| `archive_no_restoration` | ancestry already includes it, same head, or already reverted | evidence-backed reason, no patch |
+
+Every trial merge, cherry-pick and `git apply --check` happens inside a disposable clone in a private temporary directory. The examined repository is fingerprinted (HEAD and refs) before and after; the plan must record `source_repository_mutated: false`, and an `--output` path inside the source repository is refused. The cumulative `patches/restoration-integration.patch` is not trusted on faith: after trial integration the architect exports the diff, resets the disposable clone to the baseline, applies the cumulative patch, and asserts that the resulting tree hash equals the trial-integrated tree hash.
+
+```sh
+python tools/restoration_architect.py --repo <demo-root>/source --bundle <demo-root>/evidence --output <demo-root>/restoration
+```
+
+Outputs: `manifest.json` (machine-readable plan, schema `clawmas.archaeologist.restoration.v1`), `RESTORATION.md` (human-readable rationale table), and `patches/`. On the ten-branch judge fixture the plan is 10 entries: 2 `restoration_candidate` (cleanly trial-integrated), 2 `candidate_for_human_choice`, 1 `requires_human_merge_resolution`, 2 `archive_content_equivalent`, 3 `archive_no_restoration`; the cumulative patch applied to baseline `01fd4da…` reproduces the recorded integration tree `cbab4169…`.
+
+Scope boundary: a candidate patch carries the branch's literal content. It is not a semantic conflict resolution — the architect never invents one and never resolves a conflict marker or competing constant in the owner's favour. Anything uncertain stays a candidate or a human-merge requirement. Nothing is auto-merged, auto-moved, or auto-deleted in the examined repository; application is a human decision. An optional `--check "<command>"` runs a validation command inside the restored disposable clone and records its exit code and output; it is confined to the disposable clone and never touches the source repository.
 
 
 ## Engine and evidence architecture
@@ -82,7 +107,7 @@ See [security witness](docs/OPENSHELL_SECURITY_WITNESS.md).
 python -m unittest discover -s tests -v
 ```
 
-Latest recorded Linux run (R225 candidate): **77 passed, 0 failed, 0 skipped** (`python3 -m unittest discover -s tests -v`, Python 3 on WSL Ubuntu). The suite covers ancestry, exact-content reasoning, shallow and linked-worktree identity, concurrent/interrupted evidence publication, digest-chain tamper rejection, re-derivation rejection of a self-consistent forgery, receipt verification, and offline exhibit rendering. Earlier historical records: R209 full regression **67 passed, 3 Linux-only skips**; targeted adversarial/regression run **52 passed, 3 Linux-only skips**.
+Latest recorded Linux run (R226 candidate): **83 passed, 0 failed, 0 skipped** (`python3 -m unittest discover -s tests -v`, Python 3 on WSL Ubuntu, 45.8 s). The suite covers ancestry, exact-content reasoning, shallow and linked-worktree identity, concurrent/interrupted evidence publication, digest-chain tamper rejection, re-derivation rejection of a self-consistent forgery, receipt verification, offline exhibit rendering, and the restoration architect (dispositions, cumulative-patch tree reproduction, forged-bundle refusal, output separation, source preservation, validation command execution). Earlier historical records: R209 full regression **67 passed, 3 Linux-only skips**; targeted adversarial/regression run **52 passed, 3 Linux-only skips**.
 
 Supporting notes: [linked worktrees](docs/LINKED_WORKTREE_EVIDENCE.md), [atomic evidence](docs/ATOMIC_EVIDENCE_BUNDLE.md), [offline exhibit](docs/EVIDENCE_EXHIBIT.md), [qualification](docs/QUALIFICATION.md), [official competition crosswalk](docs/COMPETITION_CROSSWALK.md), [demonstration runbook](docs/DEMO_RUNBOOK.md), [DEV entry draft](docs/DEV_ENTRY_DRAFT.md), [NVIDIA survey preparation](docs/NVIDIA_SURVEY_PREP.md), and [public release inventory](docs/PUBLIC_RELEASE_INVENTORY.md).
 

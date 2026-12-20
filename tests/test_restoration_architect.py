@@ -1,0 +1,153 @@
+"""Tests for the restoration architect: the Yang that acts on verified fossils."""
+import hashlib
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from generate_judge_ground_truth import create as create_fixture
+from recoverable_run import run as record_bundle, committed_bundle_path
+from restoration_architect import build_restoration, _classify
+from test_archaeologist_adversarial import git
+
+
+def _encode_json(obj):
+    return (json.dumps(obj, indent=2, sort_keys=True) + "\n").encode("utf-8")
+
+
+def _source_state(repo):
+    refs = subprocess.run(["git", "-C", str(repo), "for-each-ref",
+                           "--format=%(refname) %(objectname)"], capture_output=True).stdout
+    head = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True).stdout
+    status = subprocess.run(["git", "-C", str(repo), "status", "--porcelain",
+                             "--untracked-files=all"], capture_output=True).stdout
+    return hashlib.sha256(b"\0".join((refs, head, status))).hexdigest()
+
+
+class RestorationArchitectTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.repo = self.root / "repository"
+        create_fixture(self.repo)
+        self.bundle = self.root / "out" / "evidence"
+        self.bundle.parent.mkdir(parents=True, exist_ok=True)
+        record_bundle(self.repo, self.bundle)
+        self.state_before = _source_state(self.repo)
+
+    def _restore(self, name="restored", **kwargs):
+        return build_restoration(self.repo, self.bundle, self.root / name, **kwargs)
+
+    def test_plan_distils_every_fossil_and_preserves_source(self):
+        manifest, validation_ok = self._restore()
+        self.assertTrue(validation_ok)
+        self.assertEqual(manifest["schema"], "clawmas.archaeologist.restoration.v1")
+        self.assertEqual(len(manifest["entries"]), 10)
+        by_branch = {e["branch"]: e for e in manifest["entries"]}
+        self.assertEqual(by_branch["unique-feature"]["disposition"], "restoration_candidate")
+        self.assertEqual(by_branch["same-path-conflict"]["disposition"], "restoration_candidate")
+        self.assertEqual(by_branch["diverged-feature"]["disposition"], "requires_human_merge_resolution")
+        self.assertEqual(by_branch["diverged-feature"]["conflict_paths"], ["src/core.py"])
+        self.assertEqual(by_branch["parallel-alt-a"]["disposition"], "candidate_for_human_choice")
+        self.assertEqual(by_branch["parallel-alt-b"]["disposition"], "candidate_for_human_choice")
+        self.assertEqual(by_branch["exact-duplicate"]["disposition"], "archive_content_equivalent")
+        self.assertEqual(by_branch["same-head"]["disposition"], "archive_no_restoration")
+        # Parallel alternatives are never collapsed automatically.
+        device = manifest["integration"]
+        self.assertEqual(sorted(device["integrated_branches"]), ["same-path-conflict", "unique-feature"])
+        self.assertEqual(sorted(device["changed_files"]), ["features/search.py", "src/core.py"])
+        for entry in manifest["entries"]:
+            if entry["disposition"] == "candidate_for_human_choice":
+                self.assertIsNone(entry["integration_commit"])
+                self.assertTrue((self.root / "restored" / entry["patch"]).is_file())
+        self.assertTrue((self.root / "restored" / device["patch"]).is_file())
+        self.assertTrue((self.root / "restored" / "RESTORATION.md").is_file())
+        # The source repository was not mutated.
+        self.assertEqual(_source_state(self.repo), self.state_before)
+        self.assertFalse((self.repo / "restored").exists())
+        self.assertFalse(manifest["invariants"]["auto_merge_in_source"])
+        self.assertFalse(manifest["invariants"]["auto_delete_in_source"])
+        self.assertEqual(manifest["invariants"]["source_fingerprint_before"],
+                         manifest["invariants"]["source_fingerprint_after"])
+
+    def test_cumulative_patch_reproduces_integrated_tree(self):
+        manifest, _ = self._restore()
+        device = manifest["integration"]
+        patch = self.root / "restored" / device["patch"]
+        clone = self.root / "apply-check"
+        subprocess.run(["git", "clone", "--quiet", "--no-hardlinks", str(self.repo), str(clone)], check=True)
+        git(clone, "checkout", "--quiet", device["base"])
+        subprocess.run(["git", "-C", str(clone), "apply", str(patch)], check=True)
+        git(clone, "add", "-A")
+        tree = subprocess.run(["git", "-C", str(clone), "write-tree"],
+                              capture_output=True, text=True, check=True).stdout.strip()
+        self.assertEqual(tree, device["tree"])
+        self.assertTrue((clone / "features" / "search.py").is_file())
+
+    def _forge_gate(self):
+        stage = committed_bundle_path(self.bundle)
+        report = json.loads((stage / "report.json").read_bytes())
+        target = next(b for b in report["branches"]
+                      if b.get("recovery_review_gate") == "MANUAL_REVIEW_OF_UNMERGED_HISTORY")
+        target["recovery_review_gate"] = "NO_RECOVERY_REQUIRED_BY_ANCESTRY"
+        report_bytes = _encode_json(report)
+        receipt = json.loads((stage / "receipt.json").read_bytes())
+        receipt["sha256"] = hashlib.sha256(report_bytes).hexdigest()
+        receipt_bytes = _encode_json(receipt)
+        marker = json.loads((stage / "commit.json").read_bytes())
+        marker["report_sha256"] = receipt["sha256"]
+        marker["files"] = {"report.json": hashlib.sha256(report_bytes).hexdigest(),
+                           "receipt.json": hashlib.sha256(receipt_bytes).hexdigest()}
+        marker_bytes = _encode_json(marker)
+        (stage / "report.json").write_bytes(report_bytes)
+        (stage / "receipt.json").write_bytes(receipt_bytes)
+        (stage / "commit.json").write_bytes(marker_bytes)
+        self.bundle.with_name(self.bundle.name + ".commit").write_bytes(marker_bytes)
+
+    def test_forged_bundle_is_refused_before_any_output(self):
+        self._forge_gate()
+        with self.assertRaisesRegex(ValueError, "live re-derivation"):
+            self._restore("restored-forged")
+        self.assertFalse((self.root / "restored-forged").exists())
+        self.assertEqual(_source_state(self.repo), self.state_before)
+
+    def test_output_must_be_separate_from_source(self):
+        with self.assertRaisesRegex(ValueError, "separate from source"):
+            build_restoration(self.repo, self.bundle, self.repo / "restored")
+        with self.assertRaisesRegex(ValueError, "restoration/"):
+            self._restore("bad-branch", branch="main")
+        self.assertEqual(_source_state(self.repo), self.state_before)
+
+    def test_validation_command_runs_against_restored_clone(self):
+        ok_cmd = [sys.executable, "-c",
+                  "import pathlib,sys; sys.exit(0 if pathlib.Path('features/search.py').is_file() else 4)"]
+        manifest, ok = self._restore("restored-ok", check=ok_cmd)
+        self.assertTrue(ok)
+        self.assertTrue(manifest["validation"]["ok"])
+        self.assertEqual(manifest["validation"]["rc"], 0)
+        fail_cmd = [sys.executable, "-c", "import sys; sys.exit(7)"]
+        manifest2, ok2 = self._restore("restored-fail", check=fail_cmd)
+        self.assertFalse(ok2)
+        self.assertEqual(manifest2["validation"]["rc"], 7)
+        self.assertEqual(_source_state(self.repo), self.state_before)
+
+    def test_classify_never_auto_decides_equivalent_content_or_alternatives(self):
+        alt = {"x": [{"interchangeability_proven": False}]}
+        record = {"branch": "x", "recovery_review_gate": "MANUAL_REVIEW_OF_UNMERGED_HISTORY",
+                  "classification": "distinct_from_baseline",
+                  "branch_unique_commit_ids": ["a" * 40],
+                  "observed_file_changes": [{"status": "new_content", "path": "p.py"}]}
+        self.assertEqual(_classify(record, alt)[0], "candidate_for_human_choice")
+        dup = dict(record, observed_file_changes=[{"status": "content_already_in_baseline", "path": "p.py"}],
+                   exact_content_relocation_candidates=[])
+        self.assertEqual(_classify(dup, {})[0], "archive_content_equivalent")
+        self.assertEqual(_classify({**record, "recovery_review_gate": "NO_RECOVERY_REQUIRED_BY_ANCESTRY"}, {})[0],
+                         "archive_no_restoration")
+
+
+if __name__ == "__main__":
+    unittest.main()

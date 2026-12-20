@@ -22,6 +22,16 @@ I built **Repository Archaeologist**, an evidence-first workflow that reads the 
 - Creates a self-contained offline HTML exhibit, with branch decisions and source hashes, only after verifying its committed evidence.
 - **Never** automatically merges, prunes, deletes, or rewrites the examined repository.
 
+
+## The Yang: from fossils to working structure
+
+Finding abandoned history is only half the job. The companion stage — **Restoration Architect** (`tools/restoration_architect.py`) — consumes a verified evidence bundle and distils every branch into a concrete disposition: an executable candidate patch, a human-choice alternative, a merge-conflict packet, or the evidence-backed reason nothing needs restoring. Trial merges run only in a disposable clone; the examined repository is fingerprinted before and after and must be untouched; the cumulative integration patch is proven by reproducing the trial-integrated tree hash from the baseline. Nothing is ever auto-merged, auto-moved, or auto-deleted: archaeology is the Yin that establishes the evidence, restoration is the Yang that turns it into structure for a human to apply. On the ten-branch fixture it handles all ten branches — 2 clean restoration candidates, 2 alternatives for human choice, 1 merge-conflict requirement, 2 already-present content equivalents, 3 requiring no restoration — while carrying the honest boundary that a patch is literal branch content, not an invented semantic conflict resolution.
+
+## Live judge console instead of a video
+
+Instead of asking judges to trust an edited recording, `python tools/judge_console.py --open` serves a zero-install loopback console that runs the official scripts live: analysis and evidence commit, independent re-deriving verification, an in-console self-consistent tamper test that is still rejected, the offline exhibit, and the restoration plan with downloadable patches. Every number on screen comes from the tool run in front of the judge.
+
+
 ## Why not just ask an AI which branches to keep?
 
 Because a language model can infer intent that was never proven. Branch ancestry, exact Git objects, and content fingerprints must be mechanically established before any model explains them. The agent is an operator of a constrained tool, not the source of truth.

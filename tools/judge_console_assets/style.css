@@ -108,3 +108,11 @@ canvas:active{cursor:grabbing}
 .fact small{display:block;margin-top:4px;color:var(--dim);font-size:11px;line-height:1.4}
 footer{padding:14px 26px 26px;text-align:center;color:var(--dim);font-size:11px;letter-spacing:.03em}
 @media (max-width:960px){.grid2{grid-template-columns:1fr}.steps{grid-template-columns:repeat(2,1fr)}.factgrid{grid-template-columns:repeat(2,1fr)}.bp-grid{grid-template-columns:1fr}.canvaswrap{height:340px}}
+
+.restorecard{margin-top:14px}
+.rtable{width:100%;border-collapse:collapse;margin-top:12px;font-size:12px}
+.rtable th{text-align:left;color:var(--muted);font-weight:600;padding:7px 8px;border-bottom:1px solid var(--line);text-transform:uppercase;letter-spacing:.04em;font-size:10.5px}
+.rtable td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.rtable td a{color:var(--teal);text-decoration:none}
+.rtable td a:hover{text-decoration:underline}
+.rtable .badge{white-space:nowrap}
