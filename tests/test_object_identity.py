@@ -79,8 +79,15 @@ class ObjectIdentityTests(unittest.TestCase):
         self.assertEqual(f["git_object"]["oid"], oid)
 
     def test_shallow_history_partial_census(self):
+        import subprocess
         clone = self.repo.parent / "shallow"
-        git(self.repo, "clone", "--depth", "1", self.repo.as_uri(), str(clone))
+        command = ["git", "-C", str(self.repo), "clone", "--depth", "1",
+                   self.repo.as_uri(), str(clone)]
+        try:
+            git(self.repo, "clone", "--depth", "1", self.repo.as_uri(), str(clone))
+        except subprocess.CalledProcessError as exc:
+            self.fail("shallow clone failed (exit %s): %r\nstdout: %s\nstderr: %s" % (
+                exc.returncode, command, exc.stdout, exc.stderr))
         git(clone, "branch", "same-tip")
         report = analyze(clone)
         self.assertFalse(report["ancestry_complete"])
