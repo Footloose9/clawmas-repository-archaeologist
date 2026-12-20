@@ -148,6 +148,15 @@ class RestorationArchitectTests(unittest.TestCase):
         self.assertEqual(_classify({**record, "recovery_review_gate": "NO_RECOVERY_REQUIRED_BY_ANCESTRY"}, {})[0],
                          "archive_no_restoration")
 
+    def test_classify_incomplete_history_is_not_archived(self):
+        record = {"branch": "x", "recovery_review_gate": "MANUAL_REVIEW_INCOMPLETE_HISTORY",
+                  "classification": "distinct_from_baseline",
+                  "branch_unique_commit_ids": [], "observed_file_changes": []}
+        disposition, reason, flags = _classify(record, {})
+        self.assertEqual(disposition, "candidate_for_human_choice")
+        self.assertEqual(reason, "incomplete_history_requires_review")
+        self.assertEqual(flags, ["incomplete_history"])
+
 
 if __name__ == "__main__":
     unittest.main()

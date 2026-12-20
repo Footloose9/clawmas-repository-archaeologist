@@ -105,6 +105,9 @@ def _classify(record, alternatives):
             return ("archive_content_equivalent",
                     "content_already_present_at_another_path", ["rename_intent_unproven"])
         return ("archive_content_equivalent", "duplicate_content_already_in_baseline", [])
+    if gate == "MANUAL_REVIEW_INCOMPLETE_HISTORY":
+        return ("candidate_for_human_choice", "incomplete_history_requires_review",
+                ["incomplete_history"])
     if not unique:
         return "archive_no_restoration", "no_branch_unique_commits", []
     if record.get("branch") in alternatives:

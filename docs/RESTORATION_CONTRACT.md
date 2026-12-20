@@ -23,7 +23,7 @@ The stage accepts only an evidence bundle that the read-only verifier re-verifie
 
 ## Dispositions (classification, not action)
 
-Each branch in the verified census receives exactly one disposition: `restoration_candidate` (unique commits absent from baseline that trial-integrate cleanly), `candidate_for_human_choice` (content-equivalent alternatives that must not be auto-chosen), `requires_human_merge_resolution` (trial conflict; conflict paths recorded, nothing forced), `archive_content_equivalent` (content already present), `archive_no_restoration` (ancestry, same head, or already reverted). A disposition is an evidence-backed proposal, not an authority decision.
+Each branch in the verified census receives exactly one disposition: `restoration_candidate` (unique commits absent from baseline that trial-integrate cleanly), `candidate_for_human_choice` (content-equivalent alternatives or incomplete ancestry that must not be auto-chosen), `requires_human_merge_resolution` (trial conflict; conflict paths recorded, nothing forced), `archive_content_equivalent` (content already present), `archive_no_restoration` (ancestry, same head, or already reverted). A disposition is an evidence-backed proposal, not an authority decision.
 
 ## Contents of the plan
 
