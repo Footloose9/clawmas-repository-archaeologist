@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Repository Archaeologist · Live Judge Console</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="mark" aria-hidden="true"><span></span><span></span><span></span></div>
+    <div>
+      <h1>Repository Archaeologist</h1>
+      <p class="sub">CLAWMAS 2026 · live judge console · read-only forensic census</p>
+    </div>
+  </div>
+  <div class="pill" id="statusPill"><i></i><span>idle</span></div>
+</header>
+
+<main>
+  <section class="card runbar">
+    <div class="runbar-left">
+      <button id="runBtn" class="primary">▶ Run live analysis</button>
+      <div class="runmeta" id="runMeta">Starts the official tools on a freshly generated synthetic git repository. Nothing outside the private scratch directory is touched.</div>
+    </div>
+    <ol class="steps" id="steps">
+      <li data-step="0"><em>01</em><b>Synthetic repository</b><small>generate_judge_ground_truth.py</small></li>
+      <li data-step="1"><em>02</em><b>Orchestrated workflow</b><small>run_workflow.py</small></li>
+      <li data-step="2"><em>03</em><b>Read-only census</b><small>archaeologist v2 · git plumbing</small></li>
+      <li data-step="3"><em>04</em><b>Re-deriving verification</b><small>recoverable_run.py --verify</small></li>
+      <li data-step="4"><em>05</em><b>Exhibit + atomic commit</b><small>render_evidence_brief.py</small></li>
+    </ol>
+  </section>
+
+  <section class="card observatory">
+    <div class="cardhead">
+      <div>
+        <h2>Repository Lineage Observatory</h2>
+        <p class="hint">Drag to orbit · scroll to zoom · click a branch node to inspect its finding.</p>
+      </div>
+      <div class="legend">
+        <span><i class="dot teal"></i>ancestry closed</span>
+        <span><i class="dot amber"></i>manual review gate</span>
+        <span><i class="dot core"></i>baseline head</span>
+      </div>
+    </div>
+    <div class="canvaswrap">
+      <canvas id="graph" aria-label="Branch lineage graph"></canvas>
+      <div class="empty" id="graphEmpty">Run the analysis to populate the observatory.</div>
+      <div class="tooltip" id="tooltip" hidden></div>
+    </div>
+    <div class="branchpanel" id="branchPanel">
+      <div class="bp-empty" id="bpEmpty">Select a branch node to see its exact, machine-checkable finding.</div>
+      <div class="bp-body" id="bpBody" hidden></div>
+    </div>
+  </section>
+
+  <div class="grid2">
+    <section class="card">
+      <h2>Evidence chain</h2>
+      <p class="hint">Every artefact is bound by SHA-256. The receipt hashes the report; the commit marker hashes the receipt.</p>
+      <div class="chain" id="chain">
+        <div class="link"><label>report.json</label><code id="dReport">—</code></div>
+        <div class="arrow">→</div>
+        <div class="link"><label>receipt.json · sha256</label><code id="dReceipt">—</code></div>
+        <div class="arrow">→</div>
+        <div class="link"><label>commit.json</label><code id="dCommit">—</code></div>
+        <div class="arrow">→</div>
+        <div class="link"><label>evidence.commit</label><code id="dMarker">—</code></div>
+      </div>
+      <div class="actions">
+        <button id="verifyBtn" disabled>Verify now · re-derive</button>
+        <button id="forgeBtn" disabled class="danger">Adversarial forgery test</button>
+        <a id="exhibitLink" class="ghost hidden" target="_blank" rel="noopener">Open offline exhibit ↗</a>
+      </div>
+      <div class="proof" id="proofOut"></div>
+    </section>
+
+    <section class="card logcard">
+      <div class="cardhead"><h2>Live execution telemetry</h2><span class="timer" id="timer"></span></div>
+      <div class="log" id="log"><div class="log-empty">Waiting for a run…</div></div>
+    </section>
+  </div>
+
+  <section class="card facts" id="facts">
+    <h2>What the evidence claims — and what it does not</h2>
+    <div class="factgrid" id="factGrid">
+      <div class="fact"><label>native_execution_verified</label><b class="false">—</b><small>not attested by this receipt</small></div>
+      <div class="fact"><label>authority_attested</label><b class="false">—</b><small>human authority is never inferred</small></div>
+      <div class="fact"><label>mutates_repository</label><b class="true">false</b><small>the census only reads Git objects</small></div>
+      <div class="fact"><label>auto_merge / auto_delete</label><b class="true">false / false</b><small>no destructive operation is ever authorized</small></div>
+    </div>
+  </section>
+</main>
+<footer>
+  <span>Local only · 127.0.0.1 · no external requests · no dependencies beyond the Python standard library</span>
+</footer>
+<script src="/app.js"></script>
+</body>
+</html>

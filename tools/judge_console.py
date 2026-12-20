@@ -1,0 +1,423 @@
+"""Live judge console for the Repository Archaeologist.
+
+A local, loopback-only presentation layer over the shipped tools. It never
+mutates a repository or an evidence bundle: it invokes the official scripts
+(``generate_judge_ground_truth.py``, ``run_workflow.py``,
+``recoverable_run.py --verify``) in a private temporary directory and serves
+their real output to the browser as it happens.
+
+Usage::
+
+    python tools/judge_console.py            # http://127.0.0.1:8765
+    python tools/judge_console.py --open --port 8765
+"""
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import uuid
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+TOOLS = Path(__file__).resolve().parent
+CANDIDATE = TOOLS.parent
+ASSETS = TOOLS / "judge_console_assets"
+STEP_FILES = (
+    ("analysis.log", 2, "Census analysis (read-only Git census)"),
+    ("verification.log", 3, "Independent verification (re-derives from live repo)"),
+    ("exhibit.html", 4, "Offline evidence exhibit rendered"),
+    ("evidence.commit", 4, "Evidence bundle committed atomically"),
+)
+JOBS = {}
+JOBS_LOCK = threading.Lock()
+
+
+def _sha256(path):
+    import hashlib
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+class Job:
+    def __init__(self, workdir):
+        self.id = uuid.uuid4().hex[:12]
+        self.dir = Path(workdir)
+        self.events = []
+        self.done = False
+        self.rc = None
+        self.cond = threading.Condition()
+        self.published = set()
+
+    def emit(self, event):
+        event = dict(event)
+        event["t"] = round(time.time() - self.started, 3)
+        with self.cond:
+            self.events.append(event)
+            self.cond.notify_all()
+
+    def finish(self, rc):
+        self.rc = rc
+        self.done = True
+        with self.cond:
+            self.cond.notify_all()
+
+
+def _pump(stream, job, step):
+    try:
+        for line in iter(stream.readline, ""):
+            text = line.rstrip("\r\n")
+            if text:
+                job.emit({"type": "log", "step": step, "line": text[:600]})
+    finally:
+        try:
+            stream.close()
+        except OSError:
+            pass
+
+
+def run_job(job):
+    job.started = time.time()
+    src = job.dir / "source"
+    out = job.dir / "out"
+    try:
+        job.emit({"type": "step", "step": 0, "label": "Synthetic repository fixture", "status": "start"})
+        t0 = time.time()
+        r = subprocess.run(
+            [sys.executable, str(TOOLS / "generate_judge_ground_truth.py"), "--repo", str(src)],
+            capture_output=True, text=True, timeout=180,
+        )
+        job.emit({"type": "step", "step": 0, "label": "Synthetic repository fixture", "status": "done",
+                  "seconds": round(time.time() - t0, 2), "rc": r.returncode,
+                  "detail": (r.stdout or r.stderr).strip()[:400]})
+        if r.returncode != 0:
+            job.emit({"type": "error", "message": "fixture generation failed"})
+            job.finish(r.returncode)
+            return
+        job.emit({"type": "step", "step": 1, "label": "run_workflow.py orchestration (official wrapper)", "status": "start"})
+        proc = subprocess.Popen(
+            [sys.executable, str(TOOLS / "run_workflow.py"), "--repo", str(src),
+             "--output", str(out), "--baseline", "main"],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+            env=dict(os.environ, PYTHONUNBUFFERED="1"),
+        )
+        pump = threading.Thread(target=_pump, args=(proc.stdout, job, 1), daemon=True)
+        pump.start()
+        while proc.poll() is None:
+            if out.is_dir():
+                for name, step, label in STEP_FILES:
+                    key = (step, name)
+                    if key not in job.published and (out / name).exists():
+                        job.published.add(key)
+                        job.emit({"type": "step", "step": step, "label": label, "status": "done",
+                                  "file": name})
+            time.sleep(0.08)
+        pump.join(timeout=2)
+        if out.is_dir():
+            for name, step, label in STEP_FILES:
+                key = (step, name)
+                if key not in job.published and (out / name).exists():
+                    job.published.add(key)
+                    job.emit({"type": "step", "step": step, "label": label, "status": "done",
+                              "file": name})
+        rcf = proc.returncode
+        job.emit({"type": "step", "step": 1, "label": "run_workflow.py orchestration (official wrapper)", "status": "done", "rc": rcf})
+        wf = None
+        if (out / "workflow.json").is_file():
+            wf = json.loads((out / "workflow.json").read_text(encoding="utf-8"))
+            job.emit({"type": "workflow", "workflow": wf})
+        job.emit({"type": "done", "rc": rcf, "seconds": round(time.time() - job.started, 2),
+                  "success": bool(wf and wf.get("success")), "job": job.id})
+        job.finish(rcf)
+    except Exception as exc:  # pragma: no cover - defensive
+        job.emit({"type": "error", "message": f"{type(exc).__name__}: {exc}"})
+        job.finish(1)
+
+
+def _stage(out):
+    for child in sorted(Path(out).glob(".archaeology-bundle-*")):
+        if child.is_dir() and (child / "report.json").is_file():
+            return child
+    return None
+
+
+def bundle_payload(job):
+    out = job.dir / "out"
+    stage = _stage(out)
+    if stage is None:
+        return {"ready": False}
+    report_bytes = (stage / "report.json").read_bytes()
+    payload = {
+        "ready": True,
+        "report": json.loads(report_bytes),
+        "receipt": json.loads((stage / "receipt.json").read_bytes()),
+        "commit": json.loads((stage / "commit.json").read_bytes()),
+        "workflow": json.loads((out / "workflow.json").read_text()) if (out / "workflow.json").is_file() else None,
+        "stage": stage.name,
+        "digests": {
+            "report": _sha256(stage / "report.json"),
+            "receipt": _sha256(stage / "receipt.json"),
+            "commit": _sha256(stage / "commit.json"),
+            "marker": _sha256(out / "evidence.commit") if (out / "evidence.commit").is_file() else None,
+        },
+        "exhibit": (out / "exhibit.html").is_file(),
+    }
+    return payload
+
+
+FORGE_SCRIPT = r"""
+import glob, hashlib, json, os, sys
+tools, repo, src_out, work = sys.argv[1:5]
+sys.path.insert(0, tools)
+from execution_receipt import verify_persisted_receipt
+from recoverable_run import verify_bundle
+forge = os.path.join(work, "forged-out")
+import shutil
+shutil.copytree(src_out, forge)
+stage = [d for d in glob.glob(os.path.join(forge, ".archaeology-bundle-*")) if os.path.isdir(d)][0]
+rp, rc, cp = (os.path.join(stage, n) for n in ("report.json", "receipt.json", "commit.json"))
+marker_path = os.path.join(forge, "evidence.commit")
+report = json.load(open(rp, encoding="utf-8"))
+flipped = []
+def enc(o):
+    return (json.dumps(o, indent=2, sort_keys=True) + "\n").encode("utf-8")
+for branch in report.get("branches", []):
+    if branch.get("recovery_review_gate") == "MANUAL_REVIEW_OF_UNMERGED_HISTORY":
+        branch["recovery_review_gate"] = "NO_RECOVERY_REQUIRED_BY_ANCESTRY"
+        flipped.append(branch.get("branch"))
+report_bytes = enc(report)
+receipt = json.load(open(rc, encoding="utf-8"))
+receipt["sha256"] = hashlib.sha256(report_bytes).hexdigest()
+receipt_bytes = enc(receipt)
+marker = json.load(open(cp, encoding="utf-8"))
+marker["report_sha256"] = receipt["sha256"]
+marker["files"] = {"report.json": hashlib.sha256(report_bytes).hexdigest(),
+                   "receipt.json": hashlib.sha256(receipt_bytes).hexdigest()}
+marker_bytes = enc(marker)
+open(rp, "wb").write(report_bytes); open(rc, "wb").write(receipt_bytes)
+open(cp, "wb").write(marker_bytes); open(marker_path, "wb").write(marker_bytes)
+result = {"flipped": flipped, "report_sha256": receipt["sha256"]}
+try:
+    verify_persisted_receipt(repo, report_bytes, receipt)
+    result["chain_self_consistent"] = True
+except Exception as exc:
+    result["chain_self_consistent"] = False
+    result["chain_error"] = f"{type(exc).__name__}: {exc}"
+try:
+    verify_bundle(repo, os.path.join(forge, "evidence"))
+    result["rederived_ok"] = True
+except Exception as exc:
+    result["rederived_ok"] = False
+    result["rederived_error"] = f"{type(exc).__name__}: {exc}"
+print(json.dumps(result))
+"""
+
+
+def _run_forge(job):
+    out = job.dir / "out"
+    stage = _stage(out)
+    if stage is None:
+        return {"ok": False, "error": "no committed bundle yet"}
+    work = Path(tempfile.mkdtemp(prefix="judge-forge-"))
+    t0 = time.time()
+    try:
+        r = subprocess.run(
+            [sys.executable, "-c", FORGE_SCRIPT, str(TOOLS), str(job.dir / "source"), str(out), str(work)],
+            capture_output=True, text=True, timeout=120,
+        )
+        if r.returncode != 0:
+            return {"ok": False, "error": (r.stderr or r.stdout)[-500:]}
+        result = json.loads(r.stdout.strip().splitlines()[-1])
+        if not result.get("flipped"):
+            verdict = "INCONCLUSIVE"
+        else:
+            verdict = "REJECTED" if not result.get("rederived_ok") else "ACCEPTED"
+        result.update({"ok": True, "seconds": round(time.time() - t0, 2), "verdict": verdict})
+        return result
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def _run_verify(job):
+    out = job.dir / "out"
+    t0 = time.time()
+    try:
+        r = subprocess.run(
+            [sys.executable, str(TOOLS / "recoverable_run.py"), "--repo", str(job.dir / "source"),
+             "--bundle", str(out / "evidence"), "--verify"],
+            capture_output=True, text=True, timeout=120,
+        )
+        return {"ok": r.returncode == 0, "rc": r.returncode,
+                "stdout": r.stdout.strip()[-600:], "stderr": r.stderr.strip()[-800:],
+                "seconds": round(time.time() - t0, 2)}
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "rc": None, "stdout": "", "stderr": "verification timed out", "seconds": round(time.time() - t0, 2)}
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "JudgeConsole/1.0"
+
+    def log_message(self, fmt, *args):
+        pass
+
+    def _send(self, status, body=b"", ctype="application/json"):
+        self.send_response(status)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def _json(self, obj, status=200):
+        self._send(status, json.dumps(obj).encode("utf-8"))
+
+    def _host_ok(self):
+        host = (self.headers.get("Host") or "").strip().lower()
+        port = self.server.server_port
+        return host in (f"127.0.0.1:{port}", f"localhost:{port}", f"[::1]:{port}")
+
+    def _body(self):
+        length = int(self.headers.get("Content-Length") or 0)
+        if length > 100000:
+            length = 0
+        raw = self.rfile.read(length) if length else b"{}"
+        try:
+            return json.loads(raw.decode("utf-8"))
+        except ValueError:
+            return {}
+
+    def _job(self, qs):
+        jid = (qs.get("id") or [""])[0]
+        with JOBS_LOCK:
+            return JOBS.get(jid)
+
+    def do_GET(self):
+        if not self._host_ok():
+            return self._send(403, b"loopback host required", "text/plain")
+        url = urlparse(self.path)
+        path, qs = url.path, parse_qs(url.query)
+        if path in ("/", "/index.html"):
+            return self._asset("index.html", "text/html; charset=utf-8")
+        if path == "/app.js":
+            return self._asset("app.js", "application/javascript; charset=utf-8")
+        if path == "/style.css":
+            return self._asset("style.css", "text/css; charset=utf-8")
+        if path == "/api/health":
+            return self._json({"ok": True, "candidate": str(CANDIDATE), "python": sys.version.split()[0]})
+        if path == "/api/events":
+            return self._events(qs)
+        if path == "/api/report":
+            job = self._job(qs)
+            if not job:
+                return self._json({"ready": False}, 404)
+            return self._json(bundle_payload(job))
+        if path == "/api/exhibit":
+            job = self._job(qs)
+            exhibit = job.dir / "out" / "exhibit.html" if job else None
+            if not exhibit or not exhibit.is_file():
+                return self._send(404, b"exhibit not ready", "text/plain")
+            return self._send(200, exhibit.read_bytes(), "text/html; charset=utf-8")
+        return self._send(404, b"not found", "text/plain")
+
+    def do_POST(self):
+        if not self._host_ok():
+            return self._send(403, b"loopback host required", "text/plain")
+        url = urlparse(self.path)
+        body = self._body()
+        if url.path == "/api/run":
+            tmp = tempfile.mkdtemp(prefix="judge-console-")
+            job = Job(tmp)
+            job.started = time.time()
+            with JOBS_LOCK:
+                JOBS[job.id] = job
+            threading.Thread(target=run_job, args=(job,), daemon=True).start()
+            return self._json({"id": job.id})
+        jid = body.get("id", "")
+        with JOBS_LOCK:
+            job = JOBS.get(jid)
+        if not job:
+            return self._json({"ok": False, "error": "unknown job"}, 404)
+        if url.path == "/api/verify":
+            return self._json(_run_verify(job))
+        if url.path == "/api/forge":
+            return self._json(_run_forge(job))
+        return self._send(404, b"not found", "text/plain")
+
+    def _asset(self, name, ctype):
+        target = ASSETS / name
+        if not target.is_file():
+            return self._send(404, b"missing asset", "text/plain")
+        return self._send(200, target.read_bytes(), ctype)
+
+    def _events(self, qs):
+        job = self._job(qs)
+        if not job:
+            return self._send(404, b"unknown job", "text/plain")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        index = 0
+        try:
+            while True:
+                with job.cond:
+                    while index >= len(job.events) and not job.done:
+                        job.cond.wait(timeout=5)
+                    batch = job.events[index:]
+                    index = len(job.events)
+                    done = job.done
+                if not batch:
+                    if done:
+                        break
+                    self.wfile.write(b": keep-alive\n\n")
+                    self.wfile.flush()
+                    continue
+                for event in batch:
+                    self.wfile.write(b"data: " + json.dumps(event).encode("utf-8") + b"\n\n")
+                self.wfile.flush()
+                if done and index >= len(job.events):
+                    break
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            return
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--host", default="127.0.0.1", help="loopback only")
+    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--open", action="store_true", help="open the console in the default browser")
+    args = parser.parse_args(argv)
+    if args.host not in ("127.0.0.1", "localhost", "::1"):
+        raise SystemExit("judge console is loopback-only; refusing non-local host")
+    if not ASSETS.is_dir():
+        raise SystemExit(f"missing console assets: {ASSETS}")
+    server = ThreadingHTTPServer((args.host, args.port), Handler)
+    server.daemon_threads = True
+    url = f"http://127.0.0.1:{args.port}/"
+    print(f"Repository Archaeologist judge console: {url}")
+    print("Read-only presentation layer. Loopback only. Ctrl+C to stop.")
+    if args.open:
+        import webbrowser
+        threading.Timer(0.4, lambda: webbrowser.open(url)).start()
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nstopped")
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()

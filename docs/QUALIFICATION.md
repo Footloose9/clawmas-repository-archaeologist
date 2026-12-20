@@ -1,62 +1,104 @@
 # Qualification evidence: OpenShell-native archaeology prototype
 
-**Status:** Functional sandbox workload and negative security control confirmed. **Not yet a completed autonomous OpenClaw entry.**
+**Status:** Functional sandbox workload, deterministic evidence verification, and a behavioral network boundary witness are confirmed. R209 is a completed cloud-controlled OpenClaw/OpenShell qualification; public entry gates remain open.
 
 ## Scope
 
-- Competition: DEV OpenClaw Round 2, *Workshop Wonders* main track and *North Pole Security* sponsor track.
-- Runtime: NemoClaw v0.1.0, pinned OpenClaw 2026.11.13, NVIDIA OpenShell.
-- Sandbox: `assistantwin`. Effective OpenShell policy version 2, SHA-256 `61b1553e34a188fbd36339cf9d9092a4894c713949572dbbf448dae95690a87f`.
-- Fixture contains four synthetic development branches. No third-party or private repository content.
+- Competition: DEV OpenClaw Round 2, *Workshop Wonders* main track and optional *North Pole Security* sponsor track.
+- Runtime: NVIDIA OpenShell with a synthetic Git fixture.
+- Fixture: synthetic branches only; no third-party or private repository content.
+
+## Current cloud-controlled qualification (R209)
+
+A cloud model using `openai/gpt-5.6-luna` controlled an existing OpenShell sandbox without copying credentials or changing the sandbox policy. OpenClaw `exec` invoked the source-bound archaeology runner; OpenClaw `read` inspected the resulting report; the agent returned a final response.
+
+The fresh, non-overwriting `R209_AGENT_EVIDENCE` bundle completed with runner exit 0 and independent verifier exit 0. The three classifications were `dual-budget`, `phase-observability`, and `timeout-budget`, each `distinct_from_baseline` and requiring manual review.
+
+- Report SHA-256: `da35788cf1d7990f49ed76920ce3e0a614bdac2063e74625c96c1b741d798e36`.
+- Receipt SHA-256: `455a93db99d6e974fa3df0772a7b6e28835a6374d24731020ac1664b47407388`.
+- Commit/marker SHA-256: `3d3e2e508920e8546696bb21ba64ed94a3cec88402f51e5666e4052bec6fd9aa`.
+- Marker and commit bytes match; report, receipt, and commit metadata agree; source context was preserved.
+- Recorded full regression: **67 passed, 3 Linux-only skips**.
+- Current targeted adversarial/regression check: **52 passed, 3 Linux-only skips, 0 failures**.
+
+The report digest matches an older deterministic checkpoint, but that does not substitute for R209: the fresh bundle identity, cloud OpenClaw tool trace, verifier, and delivered response are the evidence of the new run.
 
 ## Positive execution evidence
 
-1. Native WSL staging assembled the six-file public implementation and synthetic Git benchmark into `r147b-archaeologist.tar.gz`.
-2. Source archive SHA-256: `54391c1acf1c2ed5304e9d273bfba126c5764f37ce49de906e65e2d6fa81299a`.
-3. `openshell sandbox upload` transferred the archive into `assistantwin`; the sandbox's SHA-256 was identical.
-4. Native `openshell sandbox exec` extracted the archive into `/sandbox/workspace`.
-5. Native execution of `python3.14 tools/archaeologist.py --repo benchmark-case --baseline main --out R148_CENSUS.json` returned exit code **0**.
-6. Result SHA-256: `68edf310eda32eead6772accfbc297d38ce79c7a845735d4bc0cb09a2d53ff2f`. Report contains four branch ancestry and content-fingerprint classifications.
-7. Native sandbox `python3.14 -m unittest discover -s tests -v` completed **1 test, OK, exit 0**.
+Earlier native OpenShell work transferred and analyzed only a synthetic fixture. The host and sandbox reports were compared independently; canonical branch, commit, ancestry, file-status, Git-blob, and SHA-256 evidence matched after excluding expected absolute-path differences. The public CI qualification also passed fixture generation, census generation, and JSON validation.
 
-Host-side independent evidence: fixture census SHA-256 `73C69276D2B5942D2E19F2908B4A556BAA41631901879335B0AC53781BA9F91D`. Host and sandbox JSON hashes differ because the report records the repository's absolute path; the classifications are independently asserted by tests.
+The offline exhibit verifies the committed evidence bundle before rendering. It does not merge, delete, rewrite refs, or modify the examined repository.
 
-**Cross-environment verification (R151):** The sandbox report was downloaded via the native OpenShell CLI and compared with the separately computed WSL host report. All canonical branch, commit, ancestry, file-status, Git-blob, and SHA-256 evidence fields matched exactly after excluding the expected absolute repository-path difference. The comparison returned `R151_CANONICAL_BRANCH_EVIDENCE_MATCH=TRUE`.
+## Network-boundary witness
 
-**Independent public CI:** GitHub Actions run [49961529681](https://github.com/Footloose9/clawmas-repository-archaeologist/actions/runs/49961529681) completed successfully at commit `ea5af6dc0f1493c4c06d0d9e1582b09ff510154e`, passing unit tests, fresh fixture generation, census generation, and JSON validation.
+The companion witness performs only two metadata GET requests and discards both response bodies. A native OpenShell run returned:
 
-## Negative security control
-
-An explicit `git ls-remote https://github.com/Footloose9/clawmas-repository-archaeologist.git HEAD` invoked inside `assistantwin` failed (exit **128**). OpenShell supervisor independently logged:
-
-```text
-Denied staged transparent connection destination=198.18.0.4:443
-reason=endpoint github.com:443 is not allowed by any policy
+```json
+{
+  "allowed": {"path": "/v1/models", "http_status": 200, "body_discarded": true},
+  "denied": {"path": "/api/tags", "http_status": 403, "body_discarded": true},
+  "expected_allow": true,
+  "expected_deny": true
+}
 ```
 
-The external repository is public; the failure was due to network policy, not absent authentication. The allowed local filesystem archaeology operation and the denied external Git operation were exercised in the **same existing sandbox**, without widening policy.
+An independent host-local comparison returned HTTP 200 for `/api/tags`. This is consistent with path-scoped network policy and is safe metadata-only behavior. A private supervisor-log probe now attributes the sandbox denial to the OpenShell L7 policy. The sponsor demonstration must preserve a sanitized native excerpt and correlate it to the same recorded workflow; this does not establish filesystem isolation.
 
-## R155: Host-local structured tool-call qualification
+## Evidence boundaries and remaining gates
 
-A Windows-loopback Ollama Chat Completions request to `nemotron-3-nano:4b` supplied a read-only synthetic `archaeology_census(repo, baseline)` function schema, with `tool_choice=required`. The model returned a **structured** `tool_calls` response with function `archaeology_census`, arguments `{"repo":"benchmark-case","baseline":"main"}`, and `finish_reason=tool_calls`. The probe completed with exit code **0** (59.16 seconds, host-local CPU inference). This is a **model protocol qualification only**: no tool executed, no agent turn occurred, and the OpenShell inference route remains unproven.
-
-Two independent integration blockers remain: Windows Ollama listens on loopback only while WSL requests to Windows interface addresses time out; and the preserved NemoClaw deployment records an unfinished apply with Fabric diagnostics reporting `openclaw_gateway_start_timeout`. Neither should be disguised as successful autonomous operation. Existing OpenShell policy was not relaxed.
-
-## Open issues
-
-- OpenClaw itself has not yet initiated the archaeology tool from an agent reasoning turn. The demonstration is a native sandbox tool execution, not full agent autonomy.
-- Local Ollama's approved `/v1/**` endpoint has not returned a response. The OpenShell supervisor mapped `host.docker.internal` to `127.0.0.1` and logged `NET:FAIL` on port 11434. Neither policy denial nor a working inference route has been established for that approved destination.
-- Managed Fabric agent startup previously timed out; independently started OpenClaw reached ready at approximately 72.3 seconds, beyond Fabric's 60-second default deadline.
-- Contest eligibility still requires a meaningful OpenClaw-controlled workflow, a short video showing OpenShell in action, submission through DEV, and the mandatory OpenShell feedback survey for the NVIDIA award.
+- R209 proves a completed cloud-controlled OpenClaw allowed workflow and independently verified evidence.
+- The archaeology receipt records `native_execution_verified=false` and `authority_attested=false`; it does not itself attest protected authority.
+- The network witness proves observed allow/deny behavior for one local metadata boundary only. It proves no general filesystem boundary or credential isolation.
+- A short screen recording must show actual software, OpenClaw participation, OpenShell in action, independent verification, and repository preservation.
+- The official DEV post, sanitized public release, and NVIDIA feedback survey remain pending. The survey is required for North Pole Security award eligibility.
 
 ## Reproduction
 
 ```bash
-python tools/generate_fixture.py --repo /path/to/new-empty-fixture
-python tools/archaeologist.py --repo /path/to/new-empty-fixture --baseline main --out /path/to/census.json
+python tools/generate_judge_ground_truth.py --repo /path/to/demo/source
+python tools/recoverable_run.py --repo /path/to/demo/source --bundle /path/to/demo/evidence
+python tools/recoverable_run.py --repo /path/to/demo/source --bundle /path/to/demo/evidence --verify
+python tools/render_evidence_brief.py --repo /path/to/demo/source --bundle /path/to/demo/evidence --out /path/to/demo/exhibit.html
 python -m unittest discover -s tests -v
 ```
 
 Use NVIDIA's supported OpenShell CLI to upload only a synthetic fixture and invoke the script inside a restricted sandbox. Do not broadly enable network egress, disable sandbox policy, or publish credentials.
 
 Official challenge: https://dev.to/challenges/openclaw-2026-12-16
+## R222–R224 status
+
+- Hardened wrapper (`tools/run_workflow.py`, sha256 `5d83c6490fa6e68ee77b2517aafd40bf5a54325dd608a0aa19a4325b79a6d121` at R222; superseded by R225 edits, current digest recorded below)
+  preserves partial evidence on launch error/interrupt, binds artifact digests, fails cleanly on no-clobber and
+  missing-repo, and points the summary at the committed `evidence.commit` root. Targeted tests 7/7.
+- The hardened workflow ran end to end inside OpenShell sandbox `assistantwin` on durable fixture
+  `r223-fixture` (base `e654248ff17c6a36d03bcf359b477e640bdc0df6`): success, four steps exit 0,
+  `evidence.commit` sha256 `dc9bb31e5554b9bf481e6e3baba3eef51a85861881c5f213943d2fb0bd2b7ee0`,
+  exhibit sha256 `cc6d746a054b9bcefd05b0dbb2f9db5300af632a2c0c9d836f380a7566ba8118`,
+  independent verify exit 0 with `pre_execution_context_matched: true`.
+- Full suite on Linux: 75 passed, 0 failed, 0 skipped (3 subtests). The 3 Linux-only tests that skip on Windows
+  execute and pass here.
+- Agent integration: embedded local and gateway runs produced clean turns but no tool call; the only genuine
+  native OpenClaw `exec` invocation remains R205 session `e69056d8-8140-4fc9-801d-e0afc303c5bf` event 8.
+  A genuine agent-directed loop is not claimed.
+- Receipt defaults remain `native_execution_verified=false` and `authority_attested=false`. Video, public push,
+  and submission remain pending and require explicit owner approval.
+
+## R225 adversarial verification and live judge console
+
+- `recoverable_run.py` (`sha256 69345388d5fd2afe8345dac409861c038fdcc407590fe171bcb5f47147d88311`) now re-derives the report during
+  verification (`verify_bundle(..., rederive=True)`; `--verify` enables it). A bundle whose report was altered and
+  whose report -> receipt -> commit digest chain was recomputed to match is rejected with
+  `Report content differs from live re-derivation`, even though the chain itself validates.
+  `execution_receipt.py` (`sha256 9930e14dc7a004b94c5a42cd8a682d38705b8b3c5c4afdc2a59415ff41b0fc81`) exposes `verify_persisted_receipt` for the
+  chain check.
+- `tests/test_rederivation.py` adds two adversarial tests (self-consistent forgery rejected; post-commit repository
+  change rejected). Full Linux suite: **77 passed, 0 failed, 0 skipped**.
+- `tools/judge_console.py` (`sha256 b83f93aac298537b8fc26699c1aaf983b9bcf7d63f8f6d87ca4ab71ee0e5bd8c`) and `tools/judge_console_assets/`
+  (`index.html 0d45b44695cd6f4180ffad0a27b4d858f02357b8036ccab895a089a811ac5604`, `app.js 86f2cebaab12c64aa2197da27fbbcf676d400ceffde132f3ba2ac3d6cbbdd2c5`,
+  `style.css 2be87040e7c45f3204eaa6c73e7f002a4f1f894a46499c9673be2911ef486e25`) provide a stdlib-only, loopback-only live presentation
+  console (`python tools/judge_console.py --open`). It invokes only the official scripts in a private temporary
+  directory, never mutates the repository or evidence, and demonstrates the forgery rejection interactively.
+  Smoke-verified live: 11 streamed events, steps 0-4, workflow success `true`, evidence valid `true`, exhibit HTTP
+  200, verify exit 0, forgery verdict `REJECTED` (`chain_self_consistent: true`, `rederived_ok: false`).
+- Receipt defaults remain `native_execution_verified=false` and `authority_attested=false`. No agent-directed
+  OpenClaw `exec` loop is claimed. Public push and submission remain pending explicit owner approval.
