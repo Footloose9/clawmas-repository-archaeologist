@@ -9,6 +9,7 @@ import subprocess
 import winhide
 import cross_branch_synthesis
 import patch_series
+import ci_gate
 import sys
 
 __version__ = "1.0.0"
@@ -463,6 +464,15 @@ def cmd_series(a):
     return 0 if manifest["series_ok"] else 1
 
 
+def cmd_gate(a):
+    try:
+        result = ci_gate.evaluate(a.dossier, a.repo, a.baseline, a.timeout)
+    except ci_gate.GateError as exc:
+        raise CliError(str(exc)) from exc
+    print(json.dumps(result, indent=2, sort_keys=True))
+    return 0 if result["passed"] else 2
+
+
 def build_parser():
     p = argparse.ArgumentParser(prog="ra", description=(
         "Repository Archaeologist: local-only Git recovery evidence, restoration "
@@ -552,6 +562,14 @@ def build_parser():
     q.add_argument("--check", nargs=argparse.REMAINDER, default=None, metavar="ARG",
                    help="optional validation command run after each step (must be last)")
     q.set_defaults(func=cmd_series)
+
+    q = sub.add_parser("gate", help="CI gate: verify a dossier's digests and re-derive its evidence")
+    q.add_argument("--dossier", required=True, type=Path)
+    q.add_argument("--repo", type=Path, default=None,
+                   help="live repository path if the dossier moved")
+    q.add_argument("--baseline", default=None)
+    q.add_argument("--timeout", type=positive, default=900.0)
+    q.set_defaults(func=cmd_gate)
     return p
 
 

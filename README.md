@@ -180,6 +180,7 @@ uv venv .venv && uv pip install --python .venv/Scripts/python.exe .
 | `ra dossier REPO --out DIR` | One review bundle: evidence, verification log, restoration plan, patches, exhibit, manifest |
 | `ra portfolio REPO... --out DIR` | Local-only multi-repository run with ranked recovery index (`--scan DIR` or JSON list also accepted) |
 | `ra report --corpus LABEL=PATH --out-dir DIR` | Deterministic qualification report from run corpora |
+| `ra gate --dossier DIR [--repo REPO] [--baseline BASE]` | CI gate for a review dossier: verify every manifest digest, invariant and evidence re-derivation; exits 2 fail-closed on any drift |
 | `ra series --repo REPO --synthesis FILE --branch NAME ... --out DIR [--check CMD ...]` | Apply a chosen order of independent branches in a disposable clone, verify each step, and keep only the validated prefix; source is fingerprinted and untouched |
 | `ra synthesize REPORT [--out FILE]` | Group unrecovered branches from a census report into deterministic human-review clusters; reads no repository and grants no authority |
 | `ra stress [--work-dir DIR --out DIR]` | Build a hostile local Git corpus and drive the read-only tools over it, fingerprinting every source before and after |
@@ -228,3 +229,7 @@ intent or a safe merge.
 ## Verification-backed patch series
 
 `ra series` takes a synthesis and a human-chosen order of independent branches and tries them in a disposable clone of the source repository. Each branch becomes a commit; an optional `--check` command runs after every step, and the first conflict or failed check halts the series. Only the validated prefix is retained in `series.patch` and per-step patches under `steps/`. The source repository is fingerprinted before and after and must match. The clone is removed when the run ends. A passing series is still a review artifact: the source is not merged, deleted, or pushed, and `mutates_repository` stays false.
+
+## CI gate
+
+`ra gate --dossier DIR` turns a dossier into a fail-closed CI check. It verifies every file listed in the dossier manifest (sha256 and size), rejects missing or unexpected files, checks that the invariants still hold (`source_repository_mutated` false, `recommendation_only` true, fingerprints equal, automatic merge/delete disabled), and re-derives the evidence from the live repository before exiting 0. Any failure exits 2 and prints the problems as JSON. Use `--repo PATH` when a CI job checks out the repository at a different path, and `--baseline NAME` if the branch name differs. The gate only reads.

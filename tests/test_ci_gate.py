@@ -1,0 +1,126 @@
+import hashlib
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import ci_gate
+
+
+def sha(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+class CiGateTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.repo = self.root / "source"
+        self.repo.mkdir()
+        self.dossier = self.root / "dossier"
+        (self.dossier / "analysis" / "evidence").mkdir(parents=True)
+        artifact = self.dossier / "exhibit.html"
+        artifact.write_text("<html>evidence</html>\n", encoding="utf-8")
+        manifest = {
+            "schema": ci_gate.DOSSIER_SCHEMA,
+            "repository": {"root": str(self.repo), "baseline": "main"},
+            "analysis": {"success": True},
+            "restoration": {"auto_merge": False, "auto_delete": False},
+            "invariants": {"source_repository_mutated": False,
+                           "recommendation_only": True,
+                           "fingerprint_before": "abc", "fingerprint_after": "abc"},
+            "files": {"exhibit.html": {"sha256": sha(artifact),
+                                       "bytes": artifact.stat().st_size}},
+        }
+        self.manifest = manifest
+        self._write_manifest()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _write_manifest(self):
+        (self.dossier / "manifest.json").write_text(json.dumps(self.manifest), encoding="utf-8")
+
+    def test_valid_dossier_passes_when_evidence_rederives(self):
+        with mock.patch.object(ci_gate, "_rederive", return_value=(True, "ok")) as rederive:
+            result = ci_gate.evaluate(self.dossier)
+        self.assertTrue(result["passed"])
+        self.assertTrue(result["checks"]["rederivation"])
+        self.assertEqual(result["problems"], [])
+        self.assertFalse(result["mutates_repository"])
+        bundle = self.dossier / "analysis" / "evidence"
+        rederive.assert_called_once_with(self.repo.resolve(), bundle, "main", 900.0)
+
+    def test_failed_rederivation_fails_closed_without_claiming_manifest_drift(self):
+        with mock.patch.object(ci_gate, "_rederive", return_value=(False, "drift")):
+            result = ci_gate.evaluate(self.dossier)
+        self.assertFalse(result["passed"])
+        self.assertTrue(result["checks"]["manifest"])
+        self.assertFalse(result["checks"]["rederivation"])
+        self.assertIn("no longer re-derives", " ".join(result["problems"]))
+
+    def test_tampered_artifact_fails_closed_before_rederivation(self):
+        (self.dossier / "exhibit.html").write_text("changed\n", encoding="utf-8")
+        with mock.patch.object(ci_gate, "_rederive") as rederive:
+            result = ci_gate.evaluate(self.dossier)
+        self.assertFalse(result["passed"])
+        self.assertFalse(result["checks"]["manifest"])
+        self.assertIn("sha256 mismatch: exhibit.html", result["problems"])
+        rederive.assert_not_called()
+
+    def test_extra_file_not_in_manifest_fails_closed(self):
+        (self.dossier / "smuggled.txt").write_text("x\n", encoding="utf-8")
+        with mock.patch.object(ci_gate, "_rederive", return_value=(True, "ok")):
+            result = ci_gate.evaluate(self.dossier)
+        self.assertFalse(result["passed"])
+        self.assertIn("unexpected file not in manifest: smuggled.txt", result["problems"])
+
+    def test_false_invariants_fail_closed(self):
+        self.manifest["restoration"]["auto_merge"] = True
+        self.manifest["invariants"]["fingerprint_after"] = "def"
+        self._write_manifest()
+        with mock.patch.object(ci_gate, "_rederive") as rederive:
+            result = ci_gate.evaluate(self.dossier)
+        self.assertFalse(result["passed"])
+        self.assertFalse(result["checks"]["invariants"])
+        joined = " ".join(result["problems"])
+        self.assertIn("automatic merge or delete", joined)
+        self.assertIn("fingerprint changed", joined)
+        rederive.assert_not_called()
+
+    def test_repo_and_baseline_override_reach_rederivation(self):
+        other = self.root / "other"
+        other.mkdir()
+        with mock.patch.object(ci_gate, "_rederive", return_value=(True, "ok")) as rederive:
+            result = ci_gate.evaluate(self.dossier, repo=other, baseline="trunk")
+        self.assertTrue(result["passed"])
+        self.assertEqual(result["repository"], str(other.resolve()))
+        self.assertEqual(result["baseline"], "trunk")
+        rederive.assert_called_once_with(other.resolve(),
+                                         self.dossier / "analysis" / "evidence",
+                                         "trunk", 900.0)
+
+    def test_missing_repository_fails_closed(self):
+        self.repo.rmdir()
+        with mock.patch.object(ci_gate, "_rederive") as rederive:
+            result = ci_gate.evaluate(self.dossier)
+        self.assertFalse(result["passed"])
+        self.assertIn("repository not found", " ".join(result["problems"]))
+        rederive.assert_not_called()
+
+    def test_cli_exit_zero_on_pass_and_two_on_fail(self):
+        with mock.patch.object(ci_gate, "_rederive", return_value=(True, "ok")):
+            self.assertEqual(ci_gate.main(["--dossier", str(self.dossier)]), 0)
+        (self.dossier / "exhibit.html").write_text("tampered\n", encoding="utf-8")
+        with mock.patch.object(ci_gate, "_rederive") as rederive:
+            self.assertEqual(ci_gate.main(["--dossier", str(self.dossier)]), 2)
+        rederive.assert_not_called()
+
+    def test_missing_manifest_returns_two(self):
+        (self.dossier / "manifest.json").unlink()
+        self.assertEqual(ci_gate.main(["--dossier", str(self.dossier)]), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
