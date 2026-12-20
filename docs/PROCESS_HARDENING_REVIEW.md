@@ -24,6 +24,7 @@ boundary, not a claim of broad benchmark throughput.
 - Atomic bundle tests: 13 passed, 3 subtests passed in 144.94 s.
 - Render evidence brief tests: 2 passed in 27.58 s.
 - Rederivation tests: 2 passed in 32.05 s.
+- Whole suite in one hidden background process: 99 passed, 3 skipped, 6 subtests passed in 506.55 s; one transient `git clone --depth 1 file://` failure in `test_shallow_history_partial_census` (exit 128) did not reproduce: the module passed 18/18 in 35.26 s and the combined adversarial + object-identity pair passed 20/20 in 37.9 s.
 - `uv build --offline`: built sdist and wheel; wheel installed offline into a fresh venv and `ra.exe analyze` completed analysis, verification, and exhibit steps.
 
 ## Boundary
