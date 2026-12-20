@@ -134,16 +134,20 @@ async function finishRun(success, failure, ev) {
   clearInterval(state.timer);
   if (state.source) { state.source.close(); state.source = null; }
   $("runBtn").disabled = false;
+  $("runBtn").textContent = "▶ Run live analysis";
+  var secs = ev && ev.seconds ? fmtTime(ev.seconds) : (state.startedAt ? fmtTime((Date.now() - state.startedAt) / 1000) : "");
+  if (secs) $("timer").textContent = secs + " total";
   if (failure) {
     setPill("error", "error");
     logLine("error", failure, "err");
     $("graphEmpty").textContent = "Run failed — see telemetry.";
+    $("runMeta").textContent = "Run failed: " + failure;
     return;
   }
-  if (ev && ev.seconds) $("timer").textContent = fmtTime(ev.seconds) + " total";
   if (!success) {
     setPill("error", "failed");
-    $("runMeta").textContent = "The workflow reported a failure. Inspect telemetry for the exact tool output.";
+    $("runMeta").textContent = "The workflow reported a failure after " + (secs || "a few seconds") + ". Inspect telemetry for the exact tool output.";
+    $("graphEmpty").textContent = "The run did not finish — see telemetry.";
     return;
   }
   setPill("done", "verified");

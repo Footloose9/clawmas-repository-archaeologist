@@ -37,6 +37,46 @@ STEP_FILES = (
 )
 JOBS = {}
 JOBS_LOCK = threading.Lock()
+_GIT_PROBED = False
+GIT_DIR = None
+
+
+def _resolve_git_dir():
+    """Return the directory of a git executable this process can actually launch."""
+    candidates = []
+    found = shutil.which("git")
+    if found:
+        candidates.append(found)
+    if os.name == "nt":
+        for base in (os.environ.get("ProgramFiles"), os.environ.get("ProgramFiles(x86)"),
+                     os.environ.get("LOCALAPPDATA")):
+            if base:
+                candidates.append(os.path.join(base, "Git", "cmd", "git.exe"))
+                candidates.append(os.path.join(base, "Programs", "Git", "cmd", "git.exe"))
+    base_env = dict(os.environ)
+    base_env["PYTHONUNBUFFERED"] = "1"
+    for cand in candidates:
+        try:
+            probe = subprocess.run([cand, "--version"], capture_output=True, text=True,
+                                   timeout=15, env=base_env)
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if probe.returncode == 0 and probe.stdout.startswith("git version"):
+            return os.path.dirname(cand)
+    return None
+
+
+def _child_env():
+    """Environment for tool subprocesses: unbuffered Python, and a working git first on PATH."""
+    global GIT_DIR, _GIT_PROBED
+    env = dict(os.environ)
+    env["PYTHONUNBUFFERED"] = "1"
+    if not _GIT_PROBED:
+        GIT_DIR = _resolve_git_dir()
+        _GIT_PROBED = True
+    if GIT_DIR and not env.get("PATH", "").lower().startswith(GIT_DIR.lower()):
+        env["PATH"] = GIT_DIR + os.pathsep + env.get("PATH", "")
+    return env
 
 
 def _sha256(path):
@@ -94,13 +134,16 @@ def run_job(job):
         t0 = time.time()
         r = subprocess.run(
             [sys.executable, str(TOOLS / "generate_judge_ground_truth.py"), "--repo", str(src)],
-            capture_output=True, text=True, timeout=180,
+            capture_output=True, text=True, timeout=180, env=_child_env(),
         )
         job.emit({"type": "step", "step": 0, "label": "Synthetic repository fixture", "status": "done",
                   "seconds": round(time.time() - t0, 2), "rc": r.returncode,
                   "detail": (r.stdout or r.stderr).strip()[:400]})
         if r.returncode != 0:
-            job.emit({"type": "error", "message": "fixture generation failed"})
+            detail = (r.stderr or r.stdout or "").strip()[-400:]
+            job.emit({"type": "error", "message": "fixture generation failed: " + (detail or "rc %s" % r.returncode)})
+            job.emit({"type": "done", "rc": r.returncode, "seconds": round(time.time() - job.started, 2),
+                      "success": False, "job": job.id})
             job.finish(r.returncode)
             return
         job.emit({"type": "step", "step": 1, "label": "run_workflow.py orchestration (official wrapper)", "status": "start"})
@@ -108,7 +151,7 @@ def run_job(job):
             [sys.executable, str(TOOLS / "run_workflow.py"), "--repo", str(src),
              "--output", str(out), "--baseline", "main"],
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-            env=dict(os.environ, PYTHONUNBUFFERED="1"),
+            env=_child_env(),
         )
         pump = threading.Thread(target=_pump, args=(proc.stdout, job, 1), daemon=True)
         pump.start()
@@ -140,6 +183,8 @@ def run_job(job):
         job.finish(rcf)
     except Exception as exc:  # pragma: no cover - defensive
         job.emit({"type": "error", "message": f"{type(exc).__name__}: {exc}"})
+        job.emit({"type": "done", "rc": 1, "seconds": round(time.time() - job.started, 2),
+                  "success": False, "job": job.id})
         job.finish(1)
 
 
@@ -232,7 +277,7 @@ def _run_forge(job):
     try:
         r = subprocess.run(
             [sys.executable, "-c", FORGE_SCRIPT, str(TOOLS), str(job.dir / "source"), str(out), str(work)],
-            capture_output=True, text=True, timeout=120,
+            capture_output=True, text=True, timeout=120, env=_child_env(),
         )
         if r.returncode != 0:
             return {"ok": False, "error": (r.stderr or r.stdout)[-500:]}
@@ -261,7 +306,7 @@ def _run_restore(job):
             [sys.executable, str(TOOLS / "restoration_architect.py"),
              "--repo", str(job.dir / "source"), "--bundle", str(out / "evidence"),
              "--output", str(dest)],
-            capture_output=True, text=True, timeout=300,
+            capture_output=True, text=True, timeout=300, env=_child_env(),
         )
     except subprocess.TimeoutExpired:
         return {"ok": False, "error": "restoration timed out"}
@@ -291,7 +336,7 @@ def _run_verify(job):
         r = subprocess.run(
             [sys.executable, str(TOOLS / "recoverable_run.py"), "--repo", str(job.dir / "source"),
              "--bundle", str(out / "evidence"), "--verify"],
-            capture_output=True, text=True, timeout=120,
+            capture_output=True, text=True, timeout=120, env=_child_env(),
         )
         return {"ok": r.returncode == 0, "rc": r.returncode,
                 "stdout": r.stdout.strip()[-600:], "stderr": r.stderr.strip()[-800:],
@@ -352,7 +397,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/style.css":
             return self._asset("style.css", "text/css; charset=utf-8")
         if path == "/api/health":
-            return self._json({"ok": True, "candidate": str(CANDIDATE), "python": sys.version.split()[0]})
+            env = _child_env()
+            return self._json({"ok": True, "candidate": str(CANDIDATE), "python": sys.version.split()[0],
+                               "git": shutil.which("git", path=env.get("PATH", "")) or None})
         if path == "/api/events":
             return self._events(qs)
         if path == "/api/report":

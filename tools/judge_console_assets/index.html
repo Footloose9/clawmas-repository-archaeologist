@@ -20,6 +20,20 @@
 </header>
 
 <main>
+  <section class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow">Recover the history. Preserve the evidence.</p>
+      <h2>What you are looking at</h2>
+      <p>This page runs the real <b>Repository Archaeologist</b> and its companion <b>Restoration Architect</b> on a synthetic git repository, live, in this browser window. It answers one question for every branch that was never merged: <i>does this branch hold work that exists nowhere in the baseline &mdash; and if so, what exactly would restoring it change?</i></p>
+      <p>No model is called and nothing leaves this machine. Every figure below is produced by the official scripts, then verified by re-deriving it from the live repository before it is shown.</p>
+    </div>
+    <ol class="hero-walk">
+      <li><b>1 &middot; Read-only census <span class="badge teal">the Yin</span></b><span>Maps every branch, file object and recovery gate by reading Git objects only. Nothing is written to the repository.</span></li>
+      <li><b>2 &middot; Verification by re-derivation</b><span>A SHA-256 chain report &rarr; receipt &rarr; commit, then a fresh audit that must agree with it byte for byte.</span></li>
+      <li><b>3 &middot; Restoration plan <span class="badge amber">the Yang</span></b><span>Each fossil becomes an executable candidate patch, a stated merge requirement, or a reasoned &ldquo;nothing needs restoring&rdquo;.</span></li>
+    </ol>
+  </section>
+
   <section class="card runbar">
     <div class="runbar-left">
       <button id="runBtn" class="primary">▶ Run live analysis</button>
@@ -93,6 +107,29 @@
       <button id="restoreBtn" class="primary" disabled>⚗ Distil restoration plan</button>
     </div>
     <div id="restoreOut"><div class="hint">Run the analysis, then distil its verified bundle into working structure.</div></div>
+  </section>
+
+  <section class="card corpus" id="corpus">
+    <h2>Evidence beyond the fixture &mdash; a real-world corpus</h2>
+    <p class="hint">The live run above proves the mechanism on one synthetic repository. The same unchanged tools were also pointed at real repositories in a local read-only dogfood run. Aggregates only are shown here; no repository names or paths are published.</p>
+    <div class="statgrid">
+      <div class="stat"><b>188</b><label>lineages attempted</label><small>185 completed &middot; 3 failed closed &middot; 0 repositories modified</small></div>
+      <div class="stat"><b>64</b><label>lineages with fossils</label><small>119 needed no restoration at all</small></div>
+      <div class="stat"><b>1,013</b><label>non-baseline branches examined</label><small>every one given an explicit disposition</small></div>
+      <div class="stat"><b>64 / 64</b><label>plans invariant-clean</label><small>source fingerprint unchanged before and after</small></div>
+    </div>
+    <h3>Dispositions &mdash; what happened to 1,013 branches</h3>
+    <div class="stackbar" role="img" aria-label="Disposition split: 607 candidate for human choice, 336 archive no restoration, 53 restoration candidate, 9 requires human merge resolution, 8 archive content equivalent">
+      <span class="seg s1" style="width:59.92%"></span><span class="seg s2" style="width:33.17%"></span><span class="seg s3" style="width:5.23%"></span><span class="seg s4" style="width:0.89%"></span><span class="seg s5" style="width:0.79%"></span>
+    </div>
+    <ul class="displist">
+      <li><i class="sw s1"></i><b>607</b> candidate for human choice &mdash; distinct content exists only off-baseline</li>
+      <li><i class="sw s2"></i><b>336</b> archive, no restoration &mdash; nothing recoverable beyond the baseline</li>
+      <li><i class="sw s3"></i><b>53</b> restoration candidate &mdash; a clean candidate patch was produced for review</li>
+      <li><i class="sw s4"></i><b>9</b> requires human merge resolution</li>
+      <li><i class="sw s5"></i><b>8</b> archive, content equivalent to the baseline</li>
+    </ul>
+    <p class="hint">A restoration candidate is literal branch content offered for human review &mdash; never a claim that the patch is semantically shippable, and never merged automatically. Method, per-repository results and limits: <code>docs/SCALE_VALIDATION.md</code>.</p>
   </section>
 
   <section class="card facts" id="facts">
