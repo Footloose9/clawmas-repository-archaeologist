@@ -17,6 +17,21 @@ The tool refuses to conflate:
 - A **valid deterministic report** with independently proven autonomous agent action.
 - A **review recommendation** with permission to merge, prune, delete, or publish.
 
+## Run on a real local Git repository (no GitHub required)
+
+The judge console and a corpus runner work on any ordinary Git repository on
+this machine, by path, using only local refs:
+
+```sh
+python tools/judge_console.py --port 8798            # enter a repository path in the page
+python tools/run_local_corpus.py --scan "$HOME" --work-dir <scratch>/corpus --list-only
+python tools/run_local_corpus.py --scan "$HOME" --work-dir <scratch>/corpus --workers 10
+```
+
+A host-agnostic sweep over 337 local laptop repositories and 12 GitHub clones is
+recorded in [`docs/LOCAL_REPOSITORY_VALIDATION.md`](docs/LOCAL_REPOSITORY_VALIDATION.md)
+(raw records in `docs/validation/`).
+
 ## Run a reproducible synthetic case
 
 Requires Python 3.10+ and Git. Run in an empty output parent outside the source repository. For example:

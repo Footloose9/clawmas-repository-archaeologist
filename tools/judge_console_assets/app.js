@@ -70,7 +70,8 @@ async function startRun() {
   $("exhibitLink").classList.add("hidden");
   $("log").innerHTML = "";
   $("graphEmpty").hidden = false;
-  $("graphEmpty").textContent = "Executing official tools on a fresh synthetic repository…";
+  var repoPath = ($("repoPath") && $("repoPath").value || "").trim();
+  $("graphEmpty").textContent = repoPath ? "Executing official tools on the local repository (read-only)…" : "Executing official tools on a fresh synthetic repository…";
   for (let i = 0; i < 5; i++) markStep(i, "");
   state.report = null; state.payload = null; state.started = Date.now();
   tickTimer();
@@ -81,13 +82,13 @@ async function startRun() {
   logLine("sys", "requesting run…", "warn");
   let res;
   try {
-    const r = await fetch("/api/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    const r = await fetch("/api/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ repo: repoPath }) });
     res = await r.json();
   } catch (err) {
     finishRun(false, "could not reach console server: " + err);
     return;
   }
-  if (!res.id) { finishRun(false, "server did not return a job id"); return; }
+  if (!res.id) { finishRun(false, res.error || "server did not return a job id"); return; }
   state.job = res.id;
   const source = new EventSource("/api/events?id=" + encodeURIComponent(res.id));
   state.source = source;

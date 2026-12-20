@@ -24,7 +24,7 @@
     <div class="hero-copy">
       <p class="eyebrow">Recover the history. Preserve the evidence.</p>
       <h2>What you are looking at</h2>
-      <p>This page runs the real <b>Repository Archaeologist</b> and its companion <b>Restoration Architect</b> on a synthetic git repository, live, in this browser window. It answers one question for every branch that was never merged: <i>does this branch hold work that exists nowhere in the baseline &mdash; and if so, what exactly would restoring it change?</i></p>
+      <p>This page runs the real <b>Repository Archaeologist</b> and its companion <b>Restoration Architect</b> live, in this browser window &mdash; on a freshly generated synthetic git repository, or on <b>any local Git repository on this machine</b> that you point it at. No GitHub account, remote or hosting API is needed. It answers one question for every branch that was never merged: <i>does this branch hold work that exists nowhere in the baseline &mdash; and if so, what exactly would restoring it change?</i></p>
       <p>No model is called and nothing leaves this machine. Every figure below is produced by the official scripts, then verified by re-deriving it from the live repository before it is shown.</p>
     </div>
     <ol class="hero-walk">
@@ -38,9 +38,14 @@
     <div class="runbar-left">
       <button id="runBtn" class="primary">▶ Run live analysis</button>
       <div class="runmeta" id="runMeta">Starts the official tools on a freshly generated synthetic git repository. Nothing outside the private scratch directory is touched.</div>
+      <div class="repoline">
+        <label for="repoPath">Local Git repository</label>
+        <input id="repoPath" type="text" spellcheck="false" autocomplete="off" placeholder="Optional: path to a local repository (blank = synthetic fixture)">
+        <span class="hint">Opened read-only from its local refs &mdash; no network, no GitHub API. Leave blank to use the built-in synthetic fixture.</span>
+      </div>
     </div>
     <ol class="steps" id="steps">
-      <li data-step="0"><em>01</em><b>Synthetic repository</b><small>generate_judge_ground_truth.py</small></li>
+      <li data-step="0"><em>01</em><b>Repository source</b><small>synthetic fixture or local path</small></li>
       <li data-step="1"><em>02</em><b>Orchestrated workflow</b><small>run_workflow.py</small></li>
       <li data-step="2"><em>03</em><b>Read-only census</b><small>archaeologist v2 · git plumbing</small></li>
       <li data-step="3"><em>04</em><b>Re-deriving verification</b><small>recoverable_run.py --verify</small></li>

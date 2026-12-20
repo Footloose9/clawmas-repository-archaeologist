@@ -32,6 +32,11 @@ main{max-width:1240px;margin:0 auto;padding:22px 26px 10px;display:flex;flex-dir
 .runbar{display:flex;flex-direction:column;gap:16px}
 .runbar-left{display:flex;gap:16px;align-items:center}
 .runmeta{color:var(--muted);font-size:12.5px;line-height:1.5}
+.repoline{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.repoline label{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.repoline input{flex:1 1 320px;min-width:0;max-width:560px;font-family:var(--mono,ui-monospace,SFMono-Regular,Consolas,monospace);font-size:12.5px;color:var(--text);background:#0d1727;border:1px solid var(--line2);border-radius:8px;padding:9px 11px}
+.repoline input:focus{outline:none;border-color:#14b8a6}
+.repoline .hint{flex:1 1 100%;margin:0;font-size:11.5px}
 button{font-family:inherit;font-size:13px;font-weight:600;color:var(--text);background:#18263c;border:1px solid var(--line2);padding:10px 16px;border-radius:9px;cursor:pointer;transition:all .15s;letter-spacing:.01em}
 button:hover:not(:disabled){border-color:#3d5273;background:#1d2e48}
 button:disabled{opacity:.4;cursor:not-allowed}

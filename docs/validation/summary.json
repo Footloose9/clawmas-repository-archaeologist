@@ -1,0 +1,66 @@
+{
+  "schema": "repository-archaeologist.local-corpus-validation.v1",
+  "generated": "2026-12-20",
+  "local": {
+    "repositories": 337,
+    "success": 325,
+    "failed": 12,
+    "restoration_plans": 117,
+    "restoration_failed": 3,
+    "restoration_skipped_single_branch": 205,
+    "source_mutated": 0,
+    "fingerprint_unverified": 0,
+    "branch_total_ok": 631,
+    "multi_branch_ok": 88,
+    "branch_histogram_ok": {
+      "1": 237,
+      "2": 67,
+      "3": 5,
+      "4": 3,
+      "5": 4,
+      "6": 1,
+      "7": 1,
+      "8": 1,
+      "11": 2,
+      "12": 1,
+      "24": 1,
+      "61": 1,
+      "73": 1
+    },
+    "exhibit_bytes_total": 5627509,
+    "unique_branch_signatures": 337
+  },
+  "github_clones": {
+    "repositories": 12,
+    "success": 11,
+    "failed": 1,
+    "restoration_plans": 9,
+    "restoration_failed": 1,
+    "restoration_skipped_single_branch": 1,
+    "source_mutated": 0,
+    "fingerprint_unverified": 1,
+    "branch_total_ok": 346,
+    "multi_branch_ok": 10,
+    "branch_histogram_ok": {
+      "1": 1,
+      "2": 4,
+      "7": 1,
+      "23": 1,
+      "24": 1,
+      "28": 1,
+      "110": 1,
+      "145": 1
+    },
+    "exhibit_bytes_total": 1547483,
+    "unique_branch_signatures": 12
+  },
+  "local_failure_classes": {
+    "incomplete/partial/broken git object store": 10,
+    "other: ValueError: Linked worktree backlink mismatch": 1,
+    "analysis timeout (240s)": 1
+  },
+  "restoration_edges": [
+    "3 local multi-branch repos: trial-merge diff could not be produced (see raw results)",
+    "1 GitHub clone (hfx, 145 branches): git diff --binary failed on a binary/LFS blob in the disposable clone"
+  ]
+}

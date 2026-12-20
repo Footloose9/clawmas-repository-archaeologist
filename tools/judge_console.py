@@ -97,6 +97,14 @@ class Job:
         self.rc = None
         self.cond = threading.Condition()
         self.published = set()
+        self.started = time.time()
+        self.source = None          # absolute path to a real local repository, if any
+        self.baseline = "main"
+        self.local = False
+        self.branch_names = []
+
+    def repo_path(self):
+        return self.source if self.source is not None else (self.dir / "source")
 
     def emit(self, event):
         event = dict(event)
@@ -110,6 +118,59 @@ class Job:
         self.done = True
         with self.cond:
             self.cond.notify_all()
+
+
+def _inspect_local_repo(path):
+    """Validate a local Git repository without mutating it.
+
+    Returns ``(repo_path, baseline, branches, head)`` or raises ``ValueError``
+    with a human-readable reason. Works from local refs only: no remote, no
+    hosting API, no ``gh``.
+    """
+    raw = (path or "").strip().strip('"')
+    if not raw:
+        raise ValueError("repository path is empty")
+    root = Path(raw).expanduser()
+    try:
+        root = root.resolve()
+    except OSError as exc:
+        raise ValueError(f"cannot resolve path: {exc}")
+    if not root.is_dir():
+        raise ValueError("path is not a directory")
+    env = _child_env()
+    git = (os.path.join(GIT_DIR, "git.exe" if os.name == "nt" else "git")
+           if GIT_DIR else (shutil.which("git") or "git"))
+
+    def run(*args, timeout=20):
+        return subprocess.run([git, "-c", "safe.directory=*", "-C", str(root), *args],
+                              capture_output=True, text=True, timeout=timeout, env=env)
+
+    try:
+        probe = run("rev-parse", "--git-dir")
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ValueError(f"git probe failed: {exc}")
+    if probe.returncode != 0:
+        raise ValueError("not a Git repository (git rev-parse failed)")
+    bare = run("rev-parse", "--is-bare-repository")
+    if bare.returncode == 0 and bare.stdout.strip() == "true":
+        raise ValueError("bare repositories have no working tree to inspect; point at a working clone")
+    refs = run("for-each-ref", "--format=%(refname:short)", "refs/heads", timeout=30)
+    if refs.returncode != 0:
+        raise ValueError("cannot read local branches: " + (refs.stderr or "").strip()[:200])
+    branches = [b.strip() for b in refs.stdout.splitlines() if b.strip()]
+    if not branches:
+        raise ValueError("repository has no local branches to census")
+    head_probe = run("symbolic-ref", "--short", "-q", "HEAD")
+    head = head_probe.stdout.strip() if head_probe.returncode == 0 else ""
+    if "main" in branches:
+        baseline = "main"
+    elif "master" in branches:
+        baseline = "master"
+    elif head and head in branches:
+        baseline = head
+    else:
+        baseline = sorted(branches)[0]
+    return root, baseline, branches, head
 
 
 def _pump(stream, job, step):
@@ -127,29 +188,39 @@ def _pump(stream, job, step):
 
 def run_job(job):
     job.started = time.time()
-    src = job.dir / "source"
+    src = job.repo_path()
     out = job.dir / "out"
     try:
-        job.emit({"type": "step", "step": 0, "label": "Synthetic repository fixture", "status": "start"})
-        t0 = time.time()
-        r = subprocess.run(
-            [sys.executable, str(TOOLS / "generate_judge_ground_truth.py"), "--repo", str(src)],
-            capture_output=True, text=True, timeout=180, env=_child_env(),
-        )
-        job.emit({"type": "step", "step": 0, "label": "Synthetic repository fixture", "status": "done",
-                  "seconds": round(time.time() - t0, 2), "rc": r.returncode,
-                  "detail": (r.stdout or r.stderr).strip()[:400]})
-        if r.returncode != 0:
-            detail = (r.stderr or r.stdout or "").strip()[-400:]
-            job.emit({"type": "error", "message": "fixture generation failed: " + (detail or "rc %s" % r.returncode)})
-            job.emit({"type": "done", "rc": r.returncode, "seconds": round(time.time() - job.started, 2),
-                      "success": False, "job": job.id})
-            job.finish(r.returncode)
-            return
+        if job.local:
+            job.emit({"type": "step", "step": 0, "label": "Local Git repository inspection (read-only)", "status": "start"})
+            job.emit({"type": "step", "step": 0, "label": "Local Git repository inspection (read-only)", "status": "done",
+                      "seconds": 0.0, "rc": 0, "detail": "baseline %s · %d local branch(es)" % (job.baseline, len(job.branch_names))})
+            job.emit({"type": "log", "step": 0, "line": "local repository: %s" % job.source})
+            job.emit({"type": "log", "step": 0, "line": "baseline branch: %s | local branches: %d" % (job.baseline, len(job.branch_names))})
+        else:
+            job.emit({"type": "step", "step": 0, "label": "Synthetic repository fixture", "status": "start"})
+            t0 = time.time()
+            r = subprocess.run(
+                [sys.executable, str(TOOLS / "generate_judge_ground_truth.py"), "--repo", str(src)],
+                capture_output=True, text=True, timeout=180, env=_child_env(),
+            )
+            job.emit({"type": "step", "step": 0, "label": "Synthetic repository fixture", "status": "done",
+                      "seconds": round(time.time() - t0, 2), "rc": r.returncode,
+                      "detail": (r.stdout or r.stderr).strip()[:400]})
+            if r.returncode != 0:
+                detail = (r.stderr or r.stdout or "").strip()[-400:]
+                job.emit({"type": "error", "message": "fixture generation failed: " + (detail or "rc %s" % r.returncode)})
+                job.emit({"type": "done", "rc": r.returncode, "seconds": round(time.time() - job.started, 2),
+                          "success": False, "job": job.id})
+                job.finish(r.returncode)
+                return
         job.emit({"type": "step", "step": 1, "label": "run_workflow.py orchestration (official wrapper)", "status": "start"})
+        wf_cmd = [sys.executable, str(TOOLS / "run_workflow.py"), "--repo", str(src),
+                  "--output", str(out), "--baseline", job.baseline]
+        if job.local:
+            wf_cmd += ["--timeout", "900"]
         proc = subprocess.Popen(
-            [sys.executable, str(TOOLS / "run_workflow.py"), "--repo", str(src),
-             "--output", str(out), "--baseline", "main"],
+            wf_cmd,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
             env=_child_env(),
         )
@@ -276,7 +347,7 @@ def _run_forge(job):
     t0 = time.time()
     try:
         r = subprocess.run(
-            [sys.executable, "-c", FORGE_SCRIPT, str(TOOLS), str(job.dir / "source"), str(out), str(work)],
+            [sys.executable, "-c", FORGE_SCRIPT, str(TOOLS), str(job.repo_path()), str(out), str(work)],
             capture_output=True, text=True, timeout=120, env=_child_env(),
         )
         if r.returncode != 0:
@@ -304,9 +375,9 @@ def _run_restore(job):
     try:
         r = subprocess.run(
             [sys.executable, str(TOOLS / "restoration_architect.py"),
-             "--repo", str(job.dir / "source"), "--bundle", str(out / "evidence"),
-             "--output", str(dest)],
-            capture_output=True, text=True, timeout=300, env=_child_env(),
+             "--repo", str(job.repo_path()), "--bundle", str(out / "evidence"),
+             "--output", str(dest), "--timeout", str(600 if job.local else 120)],
+            capture_output=True, text=True, timeout=(900 if job.local else 300), env=_child_env(),
         )
     except subprocess.TimeoutExpired:
         return {"ok": False, "error": "restoration timed out"}
@@ -334,9 +405,9 @@ def _run_verify(job):
     t0 = time.time()
     try:
         r = subprocess.run(
-            [sys.executable, str(TOOLS / "recoverable_run.py"), "--repo", str(job.dir / "source"),
+            [sys.executable, str(TOOLS / "recoverable_run.py"), "--repo", str(job.repo_path()),
              "--bundle", str(out / "evidence"), "--verify"],
-            capture_output=True, text=True, timeout=120, env=_child_env(),
+            capture_output=True, text=True, timeout=(300 if job.local else 120), env=_child_env(),
         )
         return {"ok": r.returncode == 0, "rc": r.returncode,
                 "stdout": r.stdout.strip()[-600:], "stderr": r.stderr.strip()[-800:],
@@ -429,9 +500,24 @@ class Handler(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         body = self._body()
         if url.path == "/api/run":
+            repo_arg = (body.get("repo") or "").strip() if isinstance(body, dict) else ""
             tmp = tempfile.mkdtemp(prefix="judge-console-")
             job = Job(tmp)
             job.started = time.time()
+            if repo_arg:
+                try:
+                    root, baseline, branches, head = _inspect_local_repo(repo_arg)
+                except ValueError as exc:
+                    shutil.rmtree(tmp, ignore_errors=True)
+                    return self._json({"ok": False, "error": str(exc)}, 400)
+                # The console's own scratch directory must never live inside the source.
+                if job.dir.resolve() == root or root in job.dir.resolve().parents:
+                    shutil.rmtree(tmp, ignore_errors=True)
+                    return self._json({"ok": False, "error": "refusing: scratch directory lies inside the source repository"}, 400)
+                job.source = str(root)
+                job.local = True
+                job.baseline = baseline
+                job.branch_names = branches
             with JOBS_LOCK:
                 JOBS[job.id] = job
             threading.Thread(target=run_job, args=(job,), daemon=True).start()
