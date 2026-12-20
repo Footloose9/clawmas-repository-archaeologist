@@ -1,0 +1,23 @@
+name: Validate repository profile
+
+on:
+  push:
+    paths:
+      - conformance-profile.json
+      - PUBLICATION_STATUS.md
+      - .github/workflows/profile-validation.yml
+  pull_request:
+    paths:
+      - conformance-profile.json
+      - PUBLICATION_STATUS.md
+      - .github/workflows/profile-validation.yml
+
+permissions:
+  contents: read
+
+jobs:
+  profile:
+    uses: Footloose9/agent-conformance-lab/.github/workflows/validate-profile-reusable.yml@00a9f43f33d918ff34c6b5aabb55e4cb1c9eb525
+    with:
+      expected_repository: Footloose9/clawmas-repository-archaeologist
+      validator_ref: 00a9f43f33d918ff34c6b5aabb55e4cb1c9eb525
