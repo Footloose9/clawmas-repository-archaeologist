@@ -410,8 +410,11 @@ def cmd_stress(a):
                     echo=True, timeout=a.build_timeout)
         if proc.returncode != 0:
             return proc.returncode
-    args = ["run", "--work-dir", work, "--out", out,
-            "--timeout", a.timeout, "--restore-timeout", a.restore_timeout]
+    args = ["run", "--work-dir", work, "--out", out]
+    if a.timeout is not None:
+        args += ["--timeout", str(a.timeout)]
+    if a.restore_timeout is not None:
+        args += ["--restore-timeout", str(a.restore_timeout)]
     if a.only:
         args += ["--only", *a.only]
     proc = _run("stress_corpus.py", args, echo=True)
@@ -487,8 +490,10 @@ def build_parser():
     q.add_argument("--out", type=Path, default=None)
     q.add_argument("--many-branches", type=int, default=850)
     q.add_argument("--only", nargs="+", default=None, help="run only named stress cases")
-    q.add_argument("--timeout", type=int, default=120)
-    q.add_argument("--restore-timeout", type=int, default=90)
+    q.add_argument("--timeout", type=int, default=None,
+                   help="override per-case analysis ceiling (default: manifest value)")
+    q.add_argument("--restore-timeout", type=int, default=None,
+                   help="override restoration ceiling (default: manifest value)")
     q.add_argument("--build-timeout", type=int, default=300)
     q.set_defaults(func=cmd_stress)
     return p

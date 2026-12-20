@@ -5,6 +5,7 @@ import winhide
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -12,6 +13,35 @@ import ra_cli
 
 
 class RaCliTests(unittest.TestCase):
+    def test_stress_does_not_override_per_case_timeouts_by_default(self):
+        with tempfile.TemporaryDirectory() as td:
+            work = Path(td) / "corpus"
+            work.mkdir()
+            (work / "manifest.json").write_text('{"cases": []}', encoding="utf-8")
+            done = subprocess.CompletedProcess(["stress_corpus.py"], 0, "", "")
+            with mock.patch.object(ra_cli, "_run", return_value=done) as run:
+                rc = ra_cli.main(["stress", "--work-dir", str(work),
+                                  "--out", str(Path(td) / "out")])
+            self.assertEqual(rc, 0)
+            args = run.call_args.args[1]
+            self.assertNotIn("--timeout", args)
+            self.assertNotIn("--restore-timeout", args)
+
+    def test_stress_forwards_explicit_timeouts(self):
+        with tempfile.TemporaryDirectory() as td:
+            work = Path(td) / "corpus"
+            work.mkdir()
+            (work / "manifest.json").write_text('{"cases": []}', encoding="utf-8")
+            done = subprocess.CompletedProcess(["stress_corpus.py"], 0, "", "")
+            with mock.patch.object(ra_cli, "_run", return_value=done) as run:
+                rc = ra_cli.main(["stress", "--work-dir", str(work),
+                                  "--out", str(Path(td) / "out"),
+                                  "--timeout", "777", "--restore-timeout", "66"])
+            self.assertEqual(rc, 0)
+            args = run.call_args.args[1]
+            self.assertEqual(args[args.index("--timeout") + 1], "777")
+            self.assertEqual(args[args.index("--restore-timeout") + 1], "66")
+
     def test_help_lists_subcommands(self):
         p = winhide.run([sys.executable, str(ROOT / "tools" / "ra_cli.py"), "--help"],
                            capture_output=True, text=True, timeout=30)

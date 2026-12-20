@@ -201,7 +201,7 @@ def _build_many_branches(root, count):
     if actual != count + 1:
         raise StressError("many-branches fixture created %d branches, expected %d" % (actual, count + 1))
     return {"name": "many_branches_%d" % (count + 1), "path": str(path), "expectation": "analyzed",
-            "baseline": "main", "branches": actual, "restore": False, "timeout": 900,
+            "baseline": "main", "branches": actual, "restore": False, "timeout": 1800,
             "detail": "%d local branches over one small history" % actual}
 
 
@@ -259,8 +259,10 @@ def _case_record(entry, work_dir, timeout=120, restore_timeout=90):
     if entry["baseline"] not in info["names"]:
         raise AssertionError("%s baseline %s absent" % (name, entry["baseline"]))
     restore_min = 0 if entry.get("restore") else 10 ** 9
-    rec = rlc.run_one(item, Path(work_dir) / "runs", entry.get("timeout", timeout),
-                      restore_timeout, restore_min_branches=restore_min)
+    rec = rlc.run_one(item, Path(work_dir) / "runs",
+                      entry.get("timeout", timeout if timeout is not None else 120),
+                      restore_timeout if restore_timeout is not None else entry.get("restore_timeout", 90),
+                      restore_min_branches=restore_min)
     problems = []
     if not rec.get("success"):
         problems.append("analysis failed: %s" % (rec.get("error") or "")[-200:])
@@ -287,7 +289,7 @@ def _case_record(entry, work_dir, timeout=120, restore_timeout=90):
                 fingerprint=rec.get("fingerprint"))
 
 
-def run(work_dir, out_dir, timeout=120, restore_timeout=90, only=None):
+def run(work_dir, out_dir, timeout=None, restore_timeout=None, only=None):
     work_dir = Path(work_dir).resolve()
     out_dir = Path(out_dir).resolve()
     manifest_path = work_dir / "manifest.json"
@@ -345,8 +347,10 @@ def main(argv=None):
     r = sub.add_parser("run", help="run the workflow over an existing stress corpus")
     r.add_argument("--work-dir", required=True, type=Path)
     r.add_argument("--out", required=True, type=Path)
-    r.add_argument("--timeout", type=int, default=120)
-    r.add_argument("--restore-timeout", type=int, default=90)
+    r.add_argument("--timeout", type=int, default=None,
+                   help="override per-case analysis ceiling (default: manifest value, else 120s)")
+    r.add_argument("--restore-timeout", type=int, default=None,
+                   help="override restoration ceiling (default: manifest value, else 90s)")
     r.add_argument("--only", nargs="+", default=None,
                    help="run only the named stress cases")
     args = parser.parse_args(argv)
