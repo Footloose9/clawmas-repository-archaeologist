@@ -139,3 +139,4 @@ The archaeology stage is complemented by a separate restoration stage that turns
   job's `restoration/patches/`). Native Windows smoke: run succeeded with 11 streamed events, restore exited 0 in
   12.65 s, summary matched the counts above, integration tree matched, `restoration-integration.patch` served
   (353 bytes), traversal-style patch names refused with 404. Source repository still never mutated.
+- `docs/RESTORATION_CONTRACT.md` records the separate contract required by the Open-Source Conformance Declaration for the write-capable companion stage (disposable clone only, refusal states, literal-content scope).

@@ -57,6 +57,7 @@ The console is stdlib-only (`http.server.ThreadingHTTPServer`, bound to loopback
 - **Tamper test** — copies the bundle to a scratch directory, flips every `MANUAL_REVIEW_OF_UNMERGED_HISTORY` gate to `NO_RECOVERY_REQUIRED_BY_ANCESTRY`, recomputes the report, receipt and commit digests so the whole hash chain is self-consistent, and then runs `--verify`. Because verification now re-derives the report from the live repository, the forgery is rejected with `Report content differs from live re-derivation` while the chain itself still validates.
 - **Open exhibit** — loads the generated offline HTML evidence brief in a new tab.
 - **Distil restoration plan (the Yang)** — invokes `tools/restoration_architect.py` on the job's own verified bundle and shows a disposition table for every branch, with downloadable candidate patches and the cumulative integration patch.
+- **Contract** — the companion stage's separate authorization boundary is documented in [`docs/RESTORATION_CONTRACT.md`](docs/RESTORATION_CONTRACT.md); the baseline read-only contract remains [`docs/OPEN_SOURCE_CONFORMANCE.md`](docs/OPEN_SOURCE_CONFORMANCE.md).
 
 The console reports the receipt's own honest flags (`native_execution_verified=false`, `authority_attested=false`); it does not claim cryptographic attestation.
 
