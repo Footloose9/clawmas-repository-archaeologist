@@ -1,0 +1,50 @@
+{
+  "agent": "main",
+  "agent_written_file": "OPERATOR_BRIEF.md",
+  "dossier": {
+    "disposition": "needs_review",
+    "patches_proposed": 5,
+    "re_derived_from_live_repository": true,
+    "restoration_summary": {
+      "archive_content_equivalent": 2,
+      "archive_no_restoration": 3,
+      "candidate_for_human_choice": 2,
+      "requires_human_merge_resolution": 1,
+      "restoration_candidate": 2
+    },
+    "source_repository_mutated": false
+  },
+  "durationMs": 111490,
+  "failures": 0,
+  "model": "openai/gpt-5.6-luna",
+  "openclaw_version": "2026.12.13 (f3484c0)",
+  "recorded": "2026-12-20",
+  "session": "r230-skill-live-1",
+  "status": "ok",
+  "stopReason": "stop",
+  "thinking": "low",
+  "tool_calls": 16,
+  "tools": [
+    "tool_search",
+    "skills_read",
+    "dispatch_action",
+    "progress_card",
+    "exec",
+    "read",
+    "write"
+  ],
+  "usage": {
+    "cacheRead": 185627,
+    "cacheWrite": 0,
+    "cost": {
+      "total": 0.0111
+    },
+    "input": 24100,
+    "output": 2134,
+    "reasoningTokens": 207,
+    "total": 211861,
+    "usageReport": {
+      "state": "available"
+    }
+  }
+}

@@ -22,14 +22,14 @@ owner -> OpenClaw agent (skill: repository-archaeologist)
 
 ## Install the skill
 
-OpenClaw discovers skills as `<workspace>/skills/<name>/SKILL.md`. Install the shipped directory straight into an agent's workspace:
+OpenClaw discovers skills as `<workspace>/skills/<name>/SKILL.md` (on the machine used for the recorded run, the default workspace was `%USERPROFILE%\.openclaw\workspace`). Install the shipped directory straight into an agent's workspace:
 
 ```bash
 openclaw skills --agent main install ./skills/repository-archaeologist
 openclaw skills --agent main info repository-archaeologist --json
 ```
 
-`info` reports `eligible`, `modelVisible` and `commandVisible`; the skill is ready when those are `true` and no diagnostics are listed. The skill's `description` tells the agent when to trigger it (auditing a local Git repository for unmerged, forgotten or duplicate branches).
+`info` reports `eligible`, `modelVisible` and `commandVisible`; the skill is ready when those are `true`. After installing the shipped directory, `info` returned `eligible: true`, `modelVisible: true`, `commandVisible: true`, with no missing binaries, environment variables or diagnostics. The skill's `description` tells the agent when to trigger it (auditing a local Git repository for unmerged, forgotten or duplicate branches).
 
 ## Make the engine callable as `ra`
 
@@ -40,7 +40,7 @@ Either install the package (`pip install .`, which provides the `ra` console scr
 The recorded run used the OpenClaw CLI against the configured agent:
 
 ```bash
-openclaw agent --agent main --session-id ra-live-1 --thinking low --json \
+openclaw agent --agent main --model openai/gpt-5.6-luna --session-id r230-skill-live-1 --thinking low --timeout 150 --json \
   --message "Use the repository-archaeologist skill to produce a recovery dossier for the Git repository at /path/to/repo into the new output directory /path/to/repo.dossier-01. Do not modify the source repository. Follow the skill's procedure, write OPERATOR_BRIEF.md into the dossier directory, and reply with the disposition, the counts from the restoration summary, and the dossier path."
 ```
 
@@ -50,7 +50,7 @@ Captured on 2026-12-20 against a synthetic ten-branch repository (two unique fea
 
 | Field | Value |
 |---|---|
-| Agent / session | `main` / `ra-live-1`, OpenClaw CLI `--json` |
+| Agent / session | `main` / `r230-skill-live-1`, OpenClaw 2026.12.13 CLI `--json`, model `openai/gpt-5.6-luna`, `--thinking low` |
 | Result | `status: ok`, stop reason `stop` |
 | Tool calls | 16, 0 failures (`tool_search`, `skills_read`, `dispatch_action`, `progress_card`, `exec`, `read`, `write`) |
 | Agent wall time | 111 s (`durationMs: 111490`) |
@@ -59,9 +59,10 @@ Captured on 2026-12-20 against a synthetic ten-branch repository (two unique fea
 | Patches proposed | 5 |
 | Source mutated | `false` (fingerprint identical before and after) |
 | Re-derived from live repository | `true` |
+| Token usage / cost | 24,100 input, 2,134 output tokens; cost `$0.0111` |
 | Files the agent wrote | `OPERATOR_BRIEF.md` (inside the dossier directory); the engine wrote the rest |
 
-The brief the agent wrote contained the repository identity, the engine version, the disposition, every summary count, a five-row review table with branch, disposition, reason and patch path, the integrity block with the `evidence.commit` digest, an explicit "nothing was merged, deleted, moved or pushed" statement, and the owner's next step. All of it is readable from `restoration/RESTORATION.md` and `manifest.json`; the skill forbids inventing rows or counts.
+The brief the agent wrote contained the repository identity, the engine version, the disposition, every summary count, a five-row review table with branch, disposition, reason and patch path, the integrity block with the `evidence.commit` digest, an explicit "nothing was merged, deleted, moved or pushed" statement, and the owner's next step. All of it is readable from `restoration/RESTORATION.md` and `manifest.json`; the skill forbids inventing rows or counts. A sanitized copy is in [`docs/examples/OPERATOR_BRIEF.example.md`](examples/OPERATOR_BRIEF.example.md), and the run's non-sensitive metadata is in [`docs/examples/live_run_summary.json`](examples/live_run_summary.json).
 
 ## Where OpenClaw fits
 
