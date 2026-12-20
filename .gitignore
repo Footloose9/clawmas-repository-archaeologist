@@ -17,3 +17,4 @@ __pycache__/
 /artifacts/
 build/
 *.egg-info/
+dist/
