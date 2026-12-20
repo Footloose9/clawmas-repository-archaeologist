@@ -3,6 +3,7 @@ import subprocess
 import winhide
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -11,8 +12,22 @@ from archaeologist_v2 import analyze
 
 
 def git(repo, *args):
-    return winhide.run(["git", "-C", str(repo), *args],
-                          check=True, capture_output=True, text=True).stdout.strip()
+    """Run Git for fixture setup with the native binary and bounded retries.
+
+    Whole-suite runs on Windows occasionally fail a clone with exit 128 under
+    transient host load; retrying the fixture command keeps that from looking
+    like a product defect while still surfacing the final failure verbatim.
+    """
+    from archaeologist import git_executable
+    last = None
+    for attempt in range(4):
+        try:
+            return winhide.run([git_executable(), "-C", str(repo), *args],
+                               check=True, capture_output=True, text=True).stdout.strip()
+        except subprocess.CalledProcessError as exc:
+            last = exc
+            time.sleep(0.5 * (attempt + 1))
+    raise last
 
 
 class AdversarialAncestryTests(unittest.TestCase):

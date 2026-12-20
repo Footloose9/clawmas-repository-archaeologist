@@ -182,7 +182,7 @@ uv venv .venv && uv pip install --python .venv/Scripts/python.exe .
 | `ra report --corpus LABEL=PATH --out-dir DIR` | Deterministic qualification report from run corpora |
 | `ra gate --dossier DIR [--repo REPO] [--baseline BASE]` | CI gate for a review dossier: verify every manifest digest, invariant and evidence re-derivation; exits 2 fail-closed on any drift |
 | `ra series --repo REPO --synthesis FILE --branch NAME ... --out DIR [--check CMD ...]` | Apply a chosen order of independent branches in a disposable clone, verify each step, and keep only the validated prefix; source is fingerprinted and untouched |
-| `ra synthesize REPORT [--out FILE]` | Group unrecovered branches from a census report into deterministic human-review clusters; reads no repository and grants no authority |
+| `ra synthesize --report REPORT [--out FILE]` | Group unrecovered branches from a census report into deterministic human-review clusters; reads no repository and grants no authority |
 | `ra stress [--work-dir DIR --out DIR]` | Build a hostile local Git corpus and drive the read-only tools over it, fingerprinting every source before and after |
 
 `dossier` writes `manifest.json` with SHA-256 digests for every produced file,
