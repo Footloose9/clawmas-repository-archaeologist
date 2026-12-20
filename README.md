@@ -180,6 +180,7 @@ uv venv .venv && uv pip install --python .venv/Scripts/python.exe .
 | `ra dossier REPO --out DIR` | One review bundle: evidence, verification log, restoration plan, patches, exhibit, manifest |
 | `ra portfolio REPO... --out DIR` | Local-only multi-repository run with ranked recovery index (`--scan DIR` or JSON list also accepted) |
 | `ra report --corpus LABEL=PATH --out-dir DIR` | Deterministic qualification report from run corpora |
+| `ra series --repo REPO --synthesis FILE --branch NAME ... --out DIR [--check CMD ...]` | Apply a chosen order of independent branches in a disposable clone, verify each step, and keep only the validated prefix; source is fingerprinted and untouched |
 | `ra synthesize REPORT [--out FILE]` | Group unrecovered branches from a census report into deterministic human-review clusters; reads no repository and grants no authority |
 | `ra stress [--work-dir DIR --out DIR]` | Build a hostile local Git corpus and drive the read-only tools over it, fingerprinting every source before and after |
 
@@ -223,3 +224,7 @@ to false everywhere. Equivalence proves shared bytes, not interchangeable
 intent or a safe merge.
 
 ## License
+
+## Verification-backed patch series
+
+`ra series` takes a synthesis and a human-chosen order of independent branches and tries them in a disposable clone of the source repository. Each branch becomes a commit; an optional `--check` command runs after every step, and the first conflict or failed check halts the series. Only the validated prefix is retained in `series.patch` and per-step patches under `steps/`. The source repository is fingerprinted before and after and must match. The clone is removed when the run ends. A passing series is still a review artifact: the source is not merged, deleted, or pushed, and `mutates_repository` stays false.

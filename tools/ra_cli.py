@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import winhide
 import cross_branch_synthesis
+import patch_series
 import sys
 
 __version__ = "1.0.0"
@@ -443,6 +444,25 @@ def cmd_synthesize(a):
     return 0
 
 
+def cmd_series(a):
+    try:
+        manifest = patch_series.build_series(
+            a.repo, patch_series.load_synthesis(a.synthesis), a.branch, a.out,
+            branch=a.series_branch, check=a.check, timeout=a.timeout)
+    except patch_series.SeriesError as exc:
+        raise CliError(str(exc)) from exc
+    print(json.dumps({
+        "schema": manifest["schema"],
+        "series_ok": manifest["series_ok"],
+        "validated": manifest["series"]["validated"],
+        "summary": manifest["summary"],
+        "halted": manifest["halted"],
+        "output": str(a.out.resolve()),
+        "mutates_repository": False,
+    }, indent=2, sort_keys=True))
+    return 0 if manifest["series_ok"] else 1
+
+
 def build_parser():
     p = argparse.ArgumentParser(prog="ra", description=(
         "Repository Archaeologist: local-only Git recovery evidence, restoration "
@@ -520,6 +540,18 @@ def build_parser():
     q.add_argument("report", type=Path, help="census report.json or directory containing one")
     q.add_argument("--out", type=Path, default=None, help="write synthesis JSON here")
     q.set_defaults(func=cmd_synthesize)
+
+    q = sub.add_parser("series", help="validate an ordered patch series in a disposable clone")
+    q.add_argument("--repo", required=True, type=Path)
+    q.add_argument("--synthesis", required=True, type=Path)
+    q.add_argument("--branch", action="append", required=True,
+                   help="branch to apply in order; repeat for each step")
+    q.add_argument("--out", required=True, type=Path)
+    q.add_argument("--series-branch", default="restoration/series")
+    q.add_argument("--timeout", type=float, default=120.0)
+    q.add_argument("--check", nargs=argparse.REMAINDER, default=None, metavar="ARG",
+                   help="optional validation command run after each step (must be last)")
+    q.set_defaults(func=cmd_series)
     return p
 
 
