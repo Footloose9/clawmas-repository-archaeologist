@@ -52,8 +52,18 @@ PRUNE = {
     ".cache", ".npm", ".rustup", ".cargo", ".gradle", ".m2", ".nuget", ".bun", ".deno",
     ".next", ".tox", "__pycache__",
 }
-BAD_PARTS = (os.sep + ".codex" + os.sep, os.sep + "node_modules" + os.sep,
-             os.sep + "appdata" + os.sep)
+_BAD_SEGMENTS = frozenset((".codex", "node_modules", "appdata"))
+BAD_PARTS = tuple(os.sep + name + os.sep for name in sorted(_BAD_SEGMENTS))
+
+
+def excluded_path(path):
+    """True when any path segment is a directory that must not be audited.
+
+    Both separators are honoured so exclusion does not silently widen when a
+    path is inspected on a platform other than the one that produced it.
+    """
+    parts = [part for part in path.replace("\\", "/").lower().split("/") if part]
+    return any(part in _BAD_SEGMENTS for part in parts)
 
 
 def tool_env():
@@ -148,8 +158,7 @@ def select(repos, min_branches, max_branches, probes=None, allow_bad=False, work
     groups = defaultdict(list)
     pending = []
     for p in repos:
-        low = p.lower()
-        if not allow_bad and any(part in low for part in BAD_PARTS):
+        if not allow_bad and excluded_path(p):
             continue
         info = probes.get(p)
         if info is None or "valid" not in info:
@@ -165,8 +174,7 @@ def select(repos, min_branches, max_branches, probes=None, allow_bad=False, work
                 if n % 100 == 0 or n == len(pending):
                     print("  probed %d/%d (%.0fs)" % (n, len(pending), time.time() - t0), flush=True)
     for p in repos:
-        low = p.lower()
-        if not allow_bad and any(part in low for part in BAD_PARTS):
+        if not allow_bad and excluded_path(p):
             continue
         info = probes.get(p)
         if not info or not info.get("valid") or info.get("bare"):

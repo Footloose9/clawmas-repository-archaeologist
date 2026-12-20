@@ -5,15 +5,19 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "repository-archaeologist"
 version = "1.0.0"
-description = "Local-only Git recovery evidence, restoration plans and portfolio analysis"
+description = "Read-only Git archaeology: verified recovery dossiers, restoration plans and portfolio analysis"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = []
+keywords = ["git", "archaeology", "recovery", "openclaw", "evidence", "offline"]
 
 [project.scripts]
 ra = "ra_cli:main"
 
 [tool.setuptools]
 package-dir = {"" = "tools"}
-py-modules = ["archaeologist", "archaeologist_v2", "execution_receipt", "generate_fixture", "generate_judge_ground_truth", "generate_operational_shape_fixture", "judge_console", "openshell_egress_witness", "qualification_report", "ra_cli", "recoverable_run", "render_evidence_brief", "report_output", "restoration_architect", "run_local_corpus", "run_workflow", "winhide"]
+py-modules = ["archaeologist", "archaeologist_v2", "ci_gate", "cross_branch_synthesis", "execution_receipt", "generate_fixture", "generate_judge_ground_truth", "generate_operational_shape_fixture", "judge_console", "openshell_egress_witness", "patch_series", "qualification_report", "ra_cli", "recoverable_run", "render_evidence_brief", "report_output", "restoration_architect", "run_local_corpus", "run_workflow", "stress_corpus", "winhide"]
 include-package-data = false
+
+[project.urls]
+Homepage = "https://github.com/Footloose9/clawmas-repository-archaeologist"
