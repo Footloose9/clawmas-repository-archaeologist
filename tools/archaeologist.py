@@ -88,8 +88,67 @@ def tree(repo, ref):
     return objects
 
 
+_CURRENT_CAT = None
+
+
 def digest_blob(repo, oid):
+    cat = _CURRENT_CAT
+    if cat is not None and cat.repo == str(Path(repo).resolve()):
+        return cat.blob_sha256(oid)
     return sha256(git(repo, "cat-file", "blob", oid))
+
+
+class _CatFile:
+    """Per-analysis batched blob reader; identical bytes to digest_blob, one process."""
+
+    def __init__(self, repo):
+        self.repo = str(repo)
+        self.proc = subprocess.Popen(
+            ["git", "-C", self.repo, "cat-file", "--batch"],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL, env=git_environment())
+
+    def blob_sha256(self, oid):
+        try:
+            self.proc.stdin.write(oid.encode("ascii") + b"\n")
+            self.proc.stdin.flush()
+            header = self.proc.stdout.readline()
+            if not header:
+                raise subprocess.CalledProcessError(128, ["git", "-C", self.repo, "cat-file", "blob", oid])
+            parts = header.rstrip(b"\n").split(b" ")
+            if len(parts) < 2 or parts[1] != b"blob":
+                raise subprocess.CalledProcessError(128, ["git", "-C", self.repo, "cat-file", "blob", oid])
+            size = int(parts[2])
+            data = self.proc.stdout.read(size)
+            terminator = self.proc.stdout.read(1)
+            if len(data) != size or terminator != b"\n":
+                raise subprocess.CalledProcessError(128, ["git", "-C", self.repo, "cat-file", "blob", oid])
+            return sha256(data)
+        except (BrokenPipeError, ValueError, OSError):
+            raise subprocess.CalledProcessError(128, ["git", "-C", self.repo, "cat-file", "blob", oid])
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        proc = self.proc
+        try:
+            if proc.stdin:
+                proc.stdin.close()
+        except OSError:
+            pass
+        try:
+            proc.wait(timeout=5)
+        except Exception:
+            proc.kill()
+            proc.wait()
+        for pipe in (proc.stdout, proc.stderr):
+            try:
+                if pipe:
+                    pipe.close()
+            except OSError:
+                pass
+        return False
 
 
 def graph_boundary(repo):
@@ -105,6 +164,17 @@ def graph_boundary(repo):
 
 
 def analyze(repo, baseline="main"):
+    global _CURRENT_CAT
+    with _CatFile(Path(repo).resolve()) as cat:
+        previous = _CURRENT_CAT
+        _CURRENT_CAT = cat
+        try:
+            return _analyze_batched(repo, baseline, cat)
+        finally:
+            _CURRENT_CAT = previous
+
+
+def _analyze_batched(repo, baseline, cat):
     repo = Path(repo).resolve()
     layout = git_layout(repo)
     boundary = graph_boundary(repo)
