@@ -7,6 +7,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import winhide
+import cross_branch_synthesis
 import sys
 
 __version__ = "1.0.0"
@@ -424,6 +425,24 @@ def cmd_stress(a):
     return 0
 
 
+def cmd_synthesize(a):
+    try:
+        result = cross_branch_synthesis.synthesize(
+            cross_branch_synthesis.load_report(a.report))
+    except cross_branch_synthesis.SynthesisError as exc:
+        raise CliError(str(exc)) from exc
+    if a.out:
+        cross_branch_synthesis.write_synthesis(result, a.out)
+    print(json.dumps({
+        "schema": result["schema"],
+        "repository": result["repository"],
+        "summary": result["summary"],
+        "output": str(Path(a.out).resolve()) if a.out else None,
+        "mutates_repository": False,
+    }, indent=2, sort_keys=True))
+    return 0
+
+
 def build_parser():
     p = argparse.ArgumentParser(prog="ra", description=(
         "Repository Archaeologist: local-only Git recovery evidence, restoration "
@@ -496,6 +515,11 @@ def build_parser():
                    help="override restoration ceiling (default: manifest value)")
     q.add_argument("--build-timeout", type=int, default=300)
     q.set_defaults(func=cmd_stress)
+
+    q = sub.add_parser("synthesize", help="group unrecovered branches into human review clusters")
+    q.add_argument("report", type=Path, help="census report.json or directory containing one")
+    q.add_argument("--out", type=Path, default=None, help="write synthesis JSON here")
+    q.set_defaults(func=cmd_synthesize)
     return p
 
 

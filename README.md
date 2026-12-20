@@ -180,6 +180,7 @@ uv venv .venv && uv pip install --python .venv/Scripts/python.exe .
 | `ra dossier REPO --out DIR` | One review bundle: evidence, verification log, restoration plan, patches, exhibit, manifest |
 | `ra portfolio REPO... --out DIR` | Local-only multi-repository run with ranked recovery index (`--scan DIR` or JSON list also accepted) |
 | `ra report --corpus LABEL=PATH --out-dir DIR` | Deterministic qualification report from run corpora |
+| `ra synthesize REPORT [--out FILE]` | Group unrecovered branches from a census report into deterministic human-review clusters; reads no repository and grants no authority |
 | `ra stress [--work-dir DIR --out DIR]` | Build a hostile local Git corpus and drive the read-only tools over it, fingerprinting every source before and after |
 
 `dossier` writes `manifest.json` with SHA-256 digests for every produced file,
@@ -201,8 +202,24 @@ one. Every fixture is generated locally with Git; nothing is fetched over the
 network. Source repositories are fingerprinted before and after each attempt,
 and the report states whether each case was analysed, failed closed, or skipped
 without mutating the source. The default corpus includes an 851-branch
-repository, which is the slow case; pass `--only CASE` to run a subset while
-iterating. Results land in `stress_report.json` and `stress_records.jsonl`
+repository, which is the slow case (about 14 minutes on the development
+laptop because every branch costs several Git process launches and analysis is
+repeated during verification); pass `--only CASE` to run a subset while
+iterating. Its per-case ceiling is 1,800 seconds. Results land in `stress_report.json` and `stress_records.jsonl`
 under the output directory, with raw per-case logs beside them.
+
+
+## Cross-branch synthesis
+
+A census of a multi-branch repository records which files each unrecovered
+branch changes. `ra synthesize REPORT` reads that report (a `report.json` or a
+bundle/output directory containing one) and groups branches that share changed
+paths or carry byte-identical content. Each cluster is reported as
+`requires_human_choice` with the path variants side by side; independent
+branches appear in a deterministic `recovery_order`. The synthesis is a pure
+function of the report: it opens no repository, starts no Git process, makes no
+network request, and sets `auto_merge_authorized` and `auto_delete_authorized`
+to false everywhere. Equivalence proves shared bytes, not interchangeable
+intent or a safe merge.
 
 ## License
