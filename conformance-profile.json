@@ -1,0 +1,78 @@
+{
+  "schema_version": "agent-conformance-lab.repository-conformance-profile.v1",
+  "repository": {
+    "full_name": "Footloose9/clawmas-repository-archaeologist",
+    "default_branch": "main",
+    "visibility": "public",
+    "role": "read-only repository archaeology benchmark and evidence producer",
+    "publication_status": "adapter-ready",
+    "canonicality": "public-research"
+  },
+  "lineage": {
+    "kind": "original",
+    "upstream_refs": [],
+    "local_changes_summary": "Profile added without changing domain behavior; existing repository declarations remain authoritative for domain-specific scope.",
+    "reviewed_commit": "a74761e9e147a049a090a939e7454f7b2c8e3c3c"
+  },
+  "license": {
+    "spdx_expression": "MIT",
+    "license_file": "LICENSE",
+    "reuse_status": "declared-unverified",
+    "notes": "The root LICENSE file was directly observed. Full REUSE/file-level attribution compliance remains unqualified."
+  },
+  "boundary": {
+    "public_artifacts": [
+      "source code",
+      "public documentation",
+      "sanitized fixtures and reports where declared"
+    ],
+    "excluded_material": [
+      "credentials",
+      "private prompts",
+      "private conversations",
+      "wallet material",
+      "unrestricted endpoints",
+      "unreviewed raw traces"
+    ],
+    "private_dependency": false,
+    "side_effect_policy": "read-only"
+  },
+  "interfaces": [
+    {
+      "name": "repository archaeology CLI",
+      "kind": "cli",
+      "evidence_status": "observed",
+      "notes": "Read-only Git census and evidence bundle generation."
+    },
+    {
+      "name": "synthetic archaeology fixtures",
+      "kind": "dataset",
+      "evidence_status": "reproduced",
+      "notes": "Synthetic branches and expected classifications are part of the public test surface."
+    }
+  ],
+  "evidence": {
+    "classes": [
+      "observed",
+      "reproduced",
+      "derived",
+      "proposed",
+      "unknown"
+    ],
+    "test_commands": [
+      "python -m unittest discover -s tests -v"
+    ],
+    "last_reviewed_commit": "a74761e9e147a049a090a939e7454f7b2c8e3c3c",
+    "limitations": [
+      "Evidence recommendations do not authorize merge, delete, prune, restore, or publish operations.",
+      "Public scale results are aggregate and exclude private corpus identity and content."
+    ]
+  },
+  "governance": {
+    "security_policy": null,
+    "contributing": null,
+    "citation": null,
+    "codeowners": null,
+    "integrity_review": "not-reviewed"
+  }
+}
