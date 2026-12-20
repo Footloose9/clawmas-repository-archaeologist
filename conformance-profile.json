@@ -15,10 +15,10 @@
     "reviewed_commit": "e156f52b0ca20465a2b1bd3b6aad3b985c6beb9f"
   },
   "license": {
-    "spdx_expression": null,
-    "license_file": null,
-    "reuse_status": "unknown",
-    "notes": "This field records only the review performed for this profile; it is not a legal determination."
+    "spdx_expression": "MIT",
+    "license_file": "LICENSE",
+    "reuse_status": "declared-unverified",
+    "notes": "The root LICENSE file was directly observed. Full REUSE/file-level attribution compliance remains unqualified."
   },
   "boundary": {
     "public_artifacts": [
