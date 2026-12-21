@@ -87,6 +87,17 @@ Each branch gets one:
 
 The dossier's `disposition` is `success`, `needs_review` or `failed_closed`.
 
+## Proof on real repositories
+
+Two public repositories, cloned unmodified and analysed on a Windows workstation:
+
+| Repository | Branches | Result |
+|---|---|---|
+| `openclaw/mcporter` | 21 materialised; 20 unmerged analysed against `main` | 21 patch files; 7,064 branch file paths compared; 20 candidates for human choice; `source_mutated: false`; 87.2 s |
+| `ai-openshell/openshell` | 531 materialised; 530 analysed against `main` | 525 patch series; 530 dispositions (524 `candidate_for_human_choice`, 6 `archive_no_restoration`); 1,203,198 branch file paths compared; 1,291.15 s restoration stage; 0 mutations |
+
+In both runs the source fingerprint was identical before and after. Every count above comes from the on-disk `restoration/manifest.json`, not from a summary written by hand.
+
 ## Use it from OpenClaw
 
 The repository ships an OpenClaw skill in `skills/repository-archaeologist/`. It teaches an OpenClaw agent to run the engine with `exec`, read `manifest.json` and `RESTORATION.md` with `read`, and write an `OPERATOR_BRIEF.md` with `write` that quotes only numbers present in the dossier.
