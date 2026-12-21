@@ -122,6 +122,7 @@ Exit codes are stable: `0` success, `2` refused, failed closed, or verification/
 - **Reproducible.** Verification re-runs the analysis from the live repository and compares digests, rather than trusting the stored output. `verification.re_derived_from_live_repository` is only `true` when that comparison passed.
 - **No side effects anywhere else.** Trial merges happen only inside a temporary clone that is removed afterwards. No network calls, no telemetry, no model in the engine.
 - **Deterministic.** Standard library Python, sorted JSON, content-addressed outputs.
+- **Candidate patches are isolated.** A candidate branch's patch is generated from its merge base with the baseline, so a branch that is behind `main` cannot carry unrelated baseline history into its review patch.
 
 ## Run it under NVIDIA OpenShell
 
@@ -133,7 +134,7 @@ The engine has been exercised inside an NVIDIA OpenShell sandbox under a policy 
 python3 -m unittest discover -s tests -v
 ```
 
-143 tests, about 55 s on Linux, with 3 environment-specific skips (Linux-only confinement checks skip on Windows; Windows path checks skip on Linux). CI (`.github/workflows/ci.yml`) runs the suite, builds the synthetic fixture, produces a census and validates the output structure on every push.
+144 tests, about 55 s on Linux, with 3 environment-specific skips (Linux-only confinement checks skip on Windows; Windows path checks skip on Linux). On Windows the same suite takes about 11 minutes. CI (`.github/workflows/ci.yml`) runs the suite, builds the synthetic fixture, produces a census and validates the output structure on every push.
 
 The installed console script is covered end to end: `pip install .` into a clean virtual environment builds a `py3-none-any` wheel, and `ra dossier` from that installation produced the summary shown above (`needs_review`, 5 patches, `source_mutated: false`) in 35 s, with `ra verify` exiting `0`.
 

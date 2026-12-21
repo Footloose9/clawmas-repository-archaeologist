@@ -73,6 +73,23 @@ def _slug(name):
     return clean[:80]
 
 
+def _candidate_diff(clone_dir, baseline_head, head):
+    """Return the merge base and the patch that isolates a candidate's own work.
+
+    A candidate branch is often behind the baseline (for example a maintenance
+    branch branched from an older release).  A two-dot diff against the
+    baseline then emits the reverse of every baseline commit, producing a
+    megabyte patch for one small branch.  The merge base keeps the candidate
+    patch to the branch's own changes and makes it reviewable.
+    """
+    base = _git(clone_dir, "merge-base", baseline_head, head, check=False).stdout.decode(
+        "utf-8", "replace").strip()
+    if not base:
+        base = baseline_head
+    patch = _git(clone_dir, "diff", "--binary", "--no-ext-diff", base, head).stdout
+    return base, patch
+
+
 def _decode(raw):
     return raw.decode("utf-8", "replace")
 
@@ -279,13 +296,12 @@ def build_restoration(repo, bundle_path, output, *, branch="restoration/integrat
                 exists = _git(clone_dir, "cat-file", "-e", head + "^{commit}", check=False)
                 entry["alternatives"] = alternatives.get(name, [])
                 if exists.returncode == 0:
+                    base, candidate_patch = _candidate_diff(clone_dir, baseline_head, head)
                     patch_name = f"candidate-{_slug(name)}.patch"
-                    (patches / patch_name).write_bytes(
-                        _git(clone_dir, "diff", "--binary", "--no-ext-diff",
-                             baseline_head, head).stdout)
+                    (patches / patch_name).write_bytes(candidate_patch)
                     entry["patch"] = f"patches/{patch_name}"
                     entry["files"] = sorted(
-                        _decode(_git(clone_dir, "diff", "--name-only", baseline_head, head).stdout).split())
+                        _decode(_git(clone_dir, "diff", "--name-only", base, head).stdout).split())
                     entry["reason"] = entry["reason"] + ";standalone_candidate_against_baseline"
             entries.append(entry)
 

@@ -2,6 +2,8 @@
 
 **Status:** qualification record for the R213 rehearsal, retained for traceability. No footage, DEV post, or survey response is shipped in this repository.
 
+**Current totals (2026-12-21):** 144 tests. The R213 table below is historical; for current full-suite timings see the README (about 55 s on Linux, about 11 minutes on Windows).
+
 ## Public synthetic demonstration
 
 Use an empty output parent outside the source checkout. The commands below are the exact reproducible path used in the isolated release-candidate rehearsal.

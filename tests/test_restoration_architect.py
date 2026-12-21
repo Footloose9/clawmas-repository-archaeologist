@@ -11,7 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from generate_judge_ground_truth import create as create_fixture
 from recoverable_run import run as record_bundle, committed_bundle_path
-from restoration_architect import build_restoration, _classify
+from restoration_architect import build_restoration, _candidate_diff, _classify
 from test_archaeologist_adversarial import git
 
 
@@ -157,6 +157,57 @@ class RestorationArchitectTests(unittest.TestCase):
         self.assertEqual(disposition, "candidate_for_human_choice")
         self.assertEqual(reason, "incomplete_history_requires_review")
         self.assertEqual(flags, ["incomplete_history"])
+
+
+class CandidatePatchIsolationTests(unittest.TestCase):
+    """A candidate branched behind the baseline must not carry baseline history."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def test_candidate_patch_is_isolated_from_main_history(self):
+        root = Path(self.tmp.name) / "isolated"
+        repo = root / "repo"
+        repo.mkdir(parents=True)
+        git(repo, "init", "-b", "main")
+        git(repo, "config", "user.name", "Clawmas Fixture")
+        git(repo, "config", "user.email", "fixture@example.invalid")
+        (repo / "base.txt").write_text("base\n")
+        git(repo, "add", ".")
+        git(repo, "commit", "-qm", "base")
+        base = git(repo, "rev-parse", "HEAD")
+
+        git(repo, "checkout", "-qb", "candidate", base)
+        (repo / "candidate.txt").write_text("candidate\n")
+        git(repo, "add", ".")
+        git(repo, "commit", "-qm", "candidate")
+
+        git(repo, "checkout", "-q", "main")
+        (repo / "main.txt").write_text("main\n")
+        git(repo, "add", ".")
+        git(repo, "commit", "-qm", "main")
+
+        git(repo, "checkout", "-qb", "alt", "main")
+        (repo / "candidate.txt").write_text("candidate\n")
+        git(repo, "add", ".")
+        git(repo, "commit", "-qm", "parallel candidate")
+
+        bundle = root / "bundle"
+        record_bundle(repo, bundle)
+        manifest, ok = build_restoration(repo, bundle, root / "out")
+        self.assertTrue(ok)
+        candidates = {e["branch"]: e for e in manifest["entries"]
+                      if e["disposition"] == "candidate_for_human_choice"}
+        self.assertEqual(set(candidates), {"candidate", "alt"})
+        for name, entry in candidates.items():
+            patch_path = root / "out" / entry["patch"]
+            patch = patch_path.read_text(encoding="utf-8", errors="replace")
+            self.assertIn("candidate.txt", patch)
+            self.assertNotIn("main.txt", patch)
+            merge_base = git(repo, "merge-base", "main", name)
+            expected = git(repo, "diff", "--binary", f"{merge_base}...{name}")
+            self.assertEqual(patch.strip(), expected.strip())
 
 
 if __name__ == "__main__":
