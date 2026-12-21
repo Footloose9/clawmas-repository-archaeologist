@@ -156,6 +156,7 @@ The installed console script is covered end to end: `pip install .` into a clean
 - [docs/EVIDENCE_EXHIBIT.md](docs/EVIDENCE_EXHIBIT.md) - the offline exhibit
 - [docs/RECEIPT_TRANSPARENCY.md](docs/RECEIPT_TRANSPARENCY.md) - what the execution receipt does and does not attest
 - [docs/QUALIFICATION.md](docs/QUALIFICATION.md) - qualification runs and results
+- [docs/UPSTREAM_EVIDENCE.md](docs/UPSTREAM_EVIDENCE.md) - real mcporter/OpenShell dossiers, patch-size fix, and what is not claimed
 
 ## License
 
