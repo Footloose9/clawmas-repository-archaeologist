@@ -100,6 +100,17 @@ class PatchSeriesTests(unittest.TestCase):
         self.assertEqual(manifest["steps"][1]["conflicts"], ["same.txt"])
         self.assertEqual(manifest["halted"]["reason"], "conflict")
 
+    def test_spaced_conflict_path_is_not_whitespace_split_and_git_env_is_ignored(self):
+        one = self.branch("one", {"dir/same file.txt": "one\n"})
+        two = self.branch("two", {"dir/same file.txt": "two\n"})
+        out = self.root / "out"
+        with mock.patch.dict(os.environ, {"GIT_DIR": str(self.root / "not-a-repo.git")}):
+            manifest = ps.build_series(self.repo, self.synthesis([one, two]),
+                                       ["one", "two"], out)
+        self.assertEqual(manifest["steps"][1]["status"], "conflict")
+        self.assertEqual(manifest["steps"][1]["conflicts"], ["dir/same file.txt"])
+        self.assertTrue((out / "steps" / "01-one.patch").exists())
+
     def test_refuses_cluster_branch_and_existing_output(self):
         one = self.branch("one", {"one.txt": "one\n"})
         row = dict(one, disposition="candidate_for_human_choice")

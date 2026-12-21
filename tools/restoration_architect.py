@@ -46,12 +46,30 @@ GIT = _git_executable()
 ARCHIVE_GATES = ("NO_RECOVERY_REQUIRED_BY_ANCESTRY", "REVIEW_HISTORY_ONLY")
 
 
+def _clean_git_env():
+    """Build a Git environment insulated from inherited redirection and config."""
+    base = {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")}
+    base.update({
+        "GIT_TERMINAL_PROMPT": "0",
+        "GIT_NO_REPLACE_OBJECTS": "1",
+        "GIT_NO_LAZY_FETCH": "1",
+        "GIT_OPTIONAL_LOCKS": "0",
+    })
+    return base
+
+
+def _names(cwd, *args):
+    """Return exact NUL-delimited change paths; never split filenames on whitespace."""
+    raw = _git(cwd, "diff", "-z", "--name-only", *args).stdout
+    return sorted(x for x in _decode(raw).split("\0") if x)
+
+
 def _git(cwd, *args, env=None, check=True):
-    full_env = dict(os.environ)
-    full_env.setdefault("GIT_TERMINAL_PROMPT", "0")
+    full_env = _clean_git_env()
     if env:
         full_env.update(env)
-    result = winhide.run([GIT, "-C", str(cwd), *args], capture_output=True,
+    result = winhide.run([GIT, "-c", "safe.directory=*", "-c", "core.autocrlf=false",
+                          "-C", str(cwd), *args], capture_output=True,
                             env=full_env, timeout=180)
     if check and result.returncode != 0:
         raise ValueError("git " + " ".join(args[:3]) + " failed: " +
@@ -155,13 +173,12 @@ def _trial_merge(sandbox, head, subject, body, commit_env, previous_head):
     """Merge a branch head in the clone; return (status, detail, conflicts)."""
     result = _git(sandbox, "merge", "--no-ff", "--no-commit", "--no-edit", head,
                   env=commit_env, check=False)
-    conflicts = [_decode(x) for x in _git(sandbox, "diff", "--name-only",
-                                          "--diff-filter=U").stdout.splitlines() if x]
+    conflicts = _names(sandbox, "--diff-filter=U")
     text = (_decode(result.stdout) + _decode(result.stderr)).strip()
     if result.returncode != 0 or conflicts:
         _abort_merge(sandbox, previous_head)
         return "conflict", text[-400:], sorted(conflicts)
-    commit = _git(sandbox, "commit", "-m", subject, "-m", body, env=commit_env, check=False)
+    commit = _git(sandbox, "commit", "--no-verify", "-m", subject, "-m", body, env=commit_env, check=False)
     if commit.returncode != 0:
         _abort_merge(sandbox, previous_head)
         return "conflict", (_decode(commit.stdout) + _decode(commit.stderr)).strip()[-400:], []
@@ -215,7 +232,7 @@ def build_restoration(repo, bundle_path, output, *, branch="restoration/integrat
     try:
         clone = winhide.run([GIT, "clone", "--quiet", "--no-hardlinks", "--no-checkout",
                                 str(repo), str(sandbox / "clone")],
-                               capture_output=True, env=dict(os.environ, GIT_TERMINAL_PROMPT="0"),
+                               capture_output=True, env=_clean_git_env(),
                                timeout=300)
         if clone.returncode != 0:
             raise ValueError("sandbox clone failed: " + _decode(clone.stderr).strip()[:300])
@@ -283,8 +300,7 @@ def build_restoration(repo, bundle_path, output, *, branch="restoration/integrat
                 else:
                     new_head = _decode(_git(clone_dir, "rev-parse", "HEAD").stdout).strip()
                     entry["integration_commit"] = new_head
-                    entry["files"] = sorted(
-                        _decode(_git(clone_dir, "diff", "--name-only", previous_head, new_head).stdout).split())
+                    entry["files"] = _names(clone_dir, previous_head, new_head)
                     patch_name = f"{index:02d}-{_slug(name)}.patch"
                     (patches / patch_name).write_bytes(
                         _git(clone_dir, "diff", "--binary", "--no-ext-diff",
@@ -300,8 +316,7 @@ def build_restoration(repo, bundle_path, output, *, branch="restoration/integrat
                     patch_name = f"candidate-{_slug(name)}.patch"
                     (patches / patch_name).write_bytes(candidate_patch)
                     entry["patch"] = f"patches/{patch_name}"
-                    entry["files"] = sorted(
-                        _decode(_git(clone_dir, "diff", "--name-only", base, head).stdout).split())
+                    entry["files"] = _names(clone_dir, base, head)
                     entry["reason"] = entry["reason"] + ";standalone_candidate_against_baseline"
             entries.append(entry)
 
@@ -311,8 +326,7 @@ def build_restoration(repo, bundle_path, output, *, branch="restoration/integrat
         cumulative = patches / "restoration-integration.patch"
         cumulative.write_bytes(_git(clone_dir, "diff", "--binary", "--no-ext-diff",
                                     baseline_head, final_head).stdout)
-        changed_files = sorted(_decode(_git(clone_dir, "diff", "--name-only",
-                                            baseline_head, final_head).stdout).split())
+        changed_files = _names(clone_dir, baseline_head, final_head)
         validation = None
         validation_ok = True
         if check:

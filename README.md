@@ -1,10 +1,12 @@
-# Repository Archaeologist
+# RaRa - Repository Archaeologist + Restoration Architect
 
-**Read-only Git archaeology.** One command turns a messy local repository into a verified recovery dossier: what is on every branch, what was never merged, what is duplicated, what conflicts, and a patch for each branch worth restoring - without changing a single ref in the audited repository.
+**One read-only system, two stages: archaeology then restoration architecture.** RaRa turns a messy local repository into a verified recovery dossier: what is on every branch, what was never merged, what is duplicated, what conflicts, and an explicit disposition with a patch for each branch worth restoring - without changing a single ref in the audited repository.
+
+The **Repository Archaeologist** reads the Git graph and commits the evidence; the **Restoration Architect** consumes that verified evidence and proposes dispositions and patches. They ship as one pipeline and one CLI. `rara` and the original `ra` are the same command; the package name, schema identifiers and OpenClaw skill id `repository-archaeologist` stay stable for compatibility.
 
 Every long-lived repository accumulates branches nobody merged and nobody deleted: abandoned experiments, duplicated worktrees, half-finished features, branches that only exist as names. `git branch` lists them; nothing tells you which ones still hold unique work or whether restoring them will conflict. Repository Archaeologist answers that with evidence you can re-check: it audits the repository, writes a hash-committed evidence bundle, **re-derives the same analysis from the live repository to prove it reproduces**, and writes a self-contained dossier with a restoration plan.
 
-It ships as a CLI (`ra`) and as an OpenClaw skill so an agent can run the audit, read the dossier and hand the owner a short, source-bound brief.
+It ships as a CLI (`rara`, also available as `ra`) and as an OpenClaw skill so an agent can run the audit, read the dossier and hand the owner a short, source-bound brief.
 
 ## What it does
 

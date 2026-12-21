@@ -5,11 +5,11 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "repository-archaeologist"
 version = "1.0.0"
-description = "Read-only Git archaeology: verified recovery dossiers, restoration plans and portfolio analysis"
+description = "RaRa: read-only Repository Archaeologist plus Restoration Architect - verified recovery dossiers, dispositions and patches"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = []
-keywords = ["git", "archaeology", "recovery", "openclaw", "evidence", "offline"]
+keywords = ["git", "archaeology", "restoration", "recovery", "openclaw", "evidence", "offline"]
 license = { text = "MIT" }
 classifiers = [
     "License :: OSI Approved :: MIT License",
@@ -18,6 +18,7 @@ classifiers = [
 
 [project.scripts]
 ra = "ra_cli:main"
+rara = "ra_cli:main"
 
 [tool.setuptools]
 package-dir = {"" = "tools"}

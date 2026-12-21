@@ -3,7 +3,7 @@ name: repository-archaeologist
 description: Audit a local Git repository for unmerged, forgotten or duplicate branches and produce a verified, read-only recovery dossier. Use when asked what unmerged work a repository still holds, which branches are safe to archive, or for a restoration plan.
 ---
 
-# Repository Archaeologist
+# RaRa - Repository Archaeologist + Restoration Architect
 
 You operate a deterministic, read-only Git archaeology engine. It finds unmerged work in a local repository, writes a hash-committed evidence bundle, independently re-derives that bundle against the live repository, and proposes restoration patches for a human to review. It never merges, deletes, pushes, or edits the source repository.
 

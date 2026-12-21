@@ -210,5 +210,101 @@ class CandidatePatchIsolationTests(unittest.TestCase):
             self.assertEqual(patch.strip(), expected.strip())
 
 
+class SpacedPathRegressionTests(unittest.TestCase):
+    """NUL-delimited Git paths and inherited-Git isolation are part of the contract."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        root = Path(self.tmp.name)
+        repo = root / "spaced repo"
+        (repo / "dir").mkdir(parents=True)
+        git(repo, "init", "-b", "main")
+        git(repo, "config", "user.name", "Clawmas Fixture")
+        git(repo, "config", "user.email", "fixture@example.invalid")
+        (repo / "dir" / "base file.txt").write_text("base\n")
+        git(repo, "add", ".")
+        git(repo, "commit", "-qm", "base")
+        base = git(repo, "rev-parse", "HEAD")
+
+        git(repo, "checkout", "-qb", "feature", base)
+        (repo / "dir" / "base file.txt").write_text("feature\n")
+        (repo / "dir" / "new file.txt").write_text("new\n")
+        git(repo, "add", ".")
+        git(repo, "commit", "-qm", "feature")
+
+        git(repo, "checkout", "-qb", "candidate", base)
+        (repo / "dir" / "candidate file.txt").write_text("candidate\n")
+        git(repo, "add", ".")
+        git(repo, "commit", "-qm", "candidate")
+
+        git(repo, "checkout", "-qb", "first", base)
+        (repo / "dir" / "shared file.txt").write_text("one\n")
+        git(repo, "add", ".")
+        git(repo, "commit", "-qm", "first")
+
+        git(repo, "checkout", "-qb", "second", base)
+        (repo / "dir" / "shared file.txt").write_text("two\n")
+        git(repo, "add", ".")
+        git(repo, "commit", "-qm", "second")
+
+        git(repo, "checkout", "-q", "main")
+        (repo / "dir" / "main file.txt").write_text("main\n")
+        git(repo, "add", ".")
+        git(repo, "commit", "-qm", "main advance")
+
+        git(repo, "checkout", "-qb", "alt", "main")
+        (repo / "dir" / "candidate file.txt").write_text("candidate\n")
+        git(repo, "add", ".")
+        git(repo, "commit", "-qm", "parallel candidate")
+
+        git(repo, "checkout", "-qb", "conflict", "main")
+        (repo / "dir" / "main file.txt").write_text("conflicting\n")
+        git(repo, "add", ".")
+        git(repo, "commit", "-qm", "conflict")
+        git(repo, "checkout", "-q", "main")
+
+        self.repo = repo
+        self.root = root
+        self.bundle = root / "bundle"
+        record_bundle(repo, self.bundle)
+        self.state_before = _source_state(repo)
+
+    def test_spaced_paths_stay_exact_and_git_environment_is_isolated(self):
+        import os
+        saved = {k: os.environ.get(k) for k in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")}
+        os.environ["GIT_DIR"] = str(self.root / "must-not-be-used.git")
+        os.environ["GIT_WORK_TREE"] = str(self.root / "must-not-be-used")
+        os.environ["GIT_INDEX_FILE"] = str(self.root / "must-not-be-used.index")
+        try:
+            manifest, ok = build_restoration(self.repo, self.bundle, self.root / "out")
+        finally:
+            for key, value in saved.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+        self.assertTrue(ok)
+        entries = {e["branch"]: e for e in manifest["entries"]}
+
+        feature = entries["feature"]
+        self.assertEqual(feature["disposition"], "restoration_candidate")
+        self.assertEqual(feature["files"], ["dir/base file.txt", "dir/new file.txt"])
+
+        conflict = entries["conflict"]
+        self.assertEqual(conflict["disposition"], "restoration_candidate")
+
+        for name in ("candidate", "alt"):
+            self.assertEqual(entries[name]["disposition"], "candidate_for_human_choice")
+            self.assertEqual(entries[name]["files"], ["dir/candidate file.txt"])
+
+        integration = manifest["integration"]
+        self.assertIn("dir/base file.txt", integration["changed_files"])
+        self.assertIn("dir/new file.txt", integration["changed_files"])
+        self.assertEqual(integration["changed_files"], sorted(integration["changed_files"]))
+        self.assertIn("feature", integration["integrated_branches"])
+        self.assertEqual(_source_state(self.repo), self.state_before)
+
+
 if __name__ == "__main__":
     unittest.main()

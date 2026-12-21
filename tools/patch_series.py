@@ -14,7 +14,6 @@ source, and auto-merge/auto-delete flags remain false.
 import argparse
 import hashlib
 import json
-import os
 import shutil
 import subprocess
 import sys
@@ -119,7 +118,7 @@ def build_series(repo, synthesis, branches, output, *, branch="restoration/serie
     try:
         result = winhide.run([GIT, "clone", "--quiet", "--no-hardlinks", "--no-checkout",
                               str(repo), str(clone)], capture_output=True,
-                             env=dict(os.environ, GIT_TERMINAL_PROMPT="0"), timeout=300)
+                             env=ra._clean_git_env(), timeout=300)
         if result.returncode != 0:
             raise SeriesError("clone failed: " + ra._decode(result.stderr).strip()[:300])
         for key, value in (("user.name", "Restoration Architect"),
@@ -134,8 +133,7 @@ def build_series(repo, synthesis, branches, output, *, branch="restoration/serie
                 continue
             merge = ra._git(clone, "merge", "--no-ff", "--no-commit", "--no-edit", head,
                             env=commit_env, check=False)
-            conflicts = sorted(ra._decode(x) for x in ra._git(
-                clone, "diff", "--name-only", "--diff-filter=U").stdout.splitlines() if x)
+            conflicts = ra._names(clone, "--diff-filter=U")
             detail = (ra._decode(merge.stdout) + ra._decode(merge.stderr)).strip()[-600:]
             if merge.returncode != 0 or conflicts:
                 ra._git(clone, "merge", "--abort", check=False)
@@ -144,7 +142,7 @@ def build_series(repo, synthesis, branches, output, *, branch="restoration/serie
                 halted = {"step": index, "branch": name, "reason": "conflict"}
                 steps.append(base)
                 continue
-            commit = ra._git(clone, "commit", "--quiet", "-m", "Series: %s" % name,
+            commit = ra._git(clone, "commit", "--quiet", "--no-verify", "-m", "Series: %s" % name,
                              "-m", "Validated in a disposable clone; source untouched.",
                              env=commit_env, check=False)
             if commit.returncode != 0:

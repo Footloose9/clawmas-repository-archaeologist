@@ -75,9 +75,9 @@ def _git(repo, *args):
         git = str(native)
     if not git:
         raise CliError("git executable not found")
-    env = os.environ.copy()
-    env.update({"GIT_NO_REPLACE_OBJECTS": "1", "GIT_NO_LAZY_FETCH": "1",
-                "GIT_OPTIONAL_LOCKS": "0"})
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")}
+    env.update({"GIT_TERMINAL_PROMPT": "0", "GIT_NO_REPLACE_OBJECTS": "1",
+                "GIT_NO_LAZY_FETCH": "1", "GIT_OPTIONAL_LOCKS": "0"})
     proc = winhide.run([git, "-c", "safe.directory=*", "-C", str(repo), *args],
                           capture_output=True, text=True, timeout=90, env=env)
     if proc.returncode:
@@ -475,8 +475,9 @@ def cmd_gate(a):
 
 def build_parser():
     p = argparse.ArgumentParser(prog="ra", description=(
-        "Repository Archaeologist: local-only Git recovery evidence, restoration "
-        "plans and portfolio analysis. No network access; stdlib only."))
+        "RaRa (Repository Archaeologist + Restoration Architect): local-only Git "
+        "recovery evidence, dispositions, patches and portfolio analysis. "
+        "No network access; stdlib only."))
     p.add_argument("--version", action="version", version="repository-archaeologist " + __version__)
     sub = p.add_subparsers(dest="command", required=True)
 

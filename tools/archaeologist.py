@@ -18,6 +18,7 @@ def git_environment():
     env["GIT_NO_REPLACE_OBJECTS"] = "1"
     env["GIT_NO_LAZY_FETCH"] = "1"
     env["GIT_OPTIONAL_LOCKS"] = "0"
+    env["GIT_TERMINAL_PROMPT"] = "0"
     return env
 
 
@@ -46,7 +47,8 @@ def git_command(repo, *args):
     # makes Git refuse to run unless that path is listed as safe. A relative or
     # symlinked path would not match, so pass the resolved absolute path.
     trusted = os.path.abspath(str(repo))
-    return [git_executable(), "-c", "safe.directory=" + trusted, "-C", str(repo), *args]
+    return [git_executable(), "-c", "safe.directory=" + trusted,
+            "-c", "core.autocrlf=false", "-C", str(repo), *args]
 
 
 def git(repo, *args):
