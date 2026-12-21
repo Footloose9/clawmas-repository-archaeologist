@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import subprocess
+import threading
 import winhide
 from pathlib import Path
 from report_output import write_report
@@ -118,11 +119,14 @@ def tree(repo, ref):
     return objects
 
 
-_CURRENT_CAT = None
+# Each analysis opens its own cat-file process. Keep the active process
+# thread-local so concurrent analyses in one interpreter cannot share or close
+# another thread's pipe.
+_CURRENT_CAT = threading.local()
 
 
 def digest_blob(repo, oid):
-    cat = _CURRENT_CAT
+    cat = getattr(_CURRENT_CAT, "cat", None)
     if cat is not None and cat.repo == str(Path(repo).resolve()):
         return cat.blob_sha256(oid)
     return sha256(git(repo, "cat-file", "blob", oid))
@@ -196,14 +200,13 @@ def graph_boundary(repo, layout=None):
 
 
 def analyze(repo, baseline="main"):
-    global _CURRENT_CAT
     with _CatFile(Path(repo).resolve()) as cat:
-        previous = _CURRENT_CAT
-        _CURRENT_CAT = cat
+        previous = getattr(_CURRENT_CAT, "cat", None)
+        _CURRENT_CAT.cat = cat
         try:
             return _analyze_batched(repo, baseline, cat)
         finally:
-            _CURRENT_CAT = previous
+            _CURRENT_CAT.cat = previous
 
 
 def _analyze_batched(repo, baseline, cat):
