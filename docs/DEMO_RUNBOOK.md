@@ -1,6 +1,6 @@
 # Demonstration runbook
 
-**Status:** recording-ready after R213 qualification. No footage, DEV post, survey, or public release is claimed.
+**Status:** qualification record for the R213 rehearsal, retained for traceability. No footage, DEV post, or survey response is shipped in this repository.
 
 ## Public synthetic demonstration
 

@@ -127,7 +127,7 @@ def _build_shallow(root):
     _write(source, "history.txt", "second\n")
     _commit(source, "second")
     shallow = root / "shallow-store"
-    _git(None, "clone", "-q", "--depth", "1", "--no-single-branch", source.as_uri(), str(shallow))
+    _git(None, "clone", "-q", "--depth", "1", "--no-single-branch", "--no-local", str(source), str(shallow))
     return {"name": "shallow_object_store", "path": str(shallow), "expectation": "analyzed",
             "baseline": "main", "branches": 2, "restore": False,
             "detail": "depth-1 clone with truncated history"}

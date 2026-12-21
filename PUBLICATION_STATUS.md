@@ -5,7 +5,7 @@ Status: adapter-ready; working declaration, not a certification.
 ## Repository identity
 
 - Repository: Footloose9/clawmas-repository-archaeologist
-- Reviewed commit: e156f52b0ca20465a2b1bd3b6aad3b985c6beb9f
+- Reviewed state: release 1.0.0, public `main` (2026-12-21)
 - Suite role: read-only repository archaeology benchmark and evidence producer
 - Lineage: original
 - Canonicality: public-research
@@ -30,8 +30,8 @@ Any network, device, filesystem, account, or external-state effect must be decla
 
 ## Licensing and attribution
 
-- SPDX expression: not established in this profile
-- License review: unknown
+- SPDX expression: MIT
+- License review: root `LICENSE` (MIT, Copyright (c) 2026 Footloose9) directly observed; `conformance-profile.json` declares `MIT`.
 - Preserve upstream notices and review benchmark-data terms separately from source-code licensing.
 
 ## Limitations

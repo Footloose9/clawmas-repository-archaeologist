@@ -120,6 +120,19 @@ class AtomicBundleTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "digest mismatch"):
             verify_bundle(self.repo, self.bundle)
 
+    def test_tampered_bundle_cli_reports_clean_digest_mismatch(self):
+        import subprocess
+        run(self.repo, self.bundle)
+        with (committed_bundle_path(self.bundle) / "report.json").open("ab") as stream:
+            stream.write(b"x")
+        command = [sys.executable,
+                   str(Path(__file__).resolve().parents[1] / "tools" / "recoverable_run.py"),
+                   "--repo", str(self.repo), "--bundle", str(self.bundle), "--verify"]
+        result = winhide.run(command, capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Bundle member digest mismatch", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+
     def test_repo_changed_after_commit_rejected(self):
         run(self.repo, self.bundle)
         git(self.repo, "branch", "later")

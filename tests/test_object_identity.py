@@ -81,10 +81,10 @@ class ObjectIdentityTests(unittest.TestCase):
     def test_shallow_history_partial_census(self):
         import subprocess
         clone = self.repo.parent / "shallow"
-        command = ["git", "-C", str(self.repo), "clone", "--depth", "1",
-                   self.repo.as_uri(), str(clone)]
+        command = ["git", "-C", str(self.repo), "clone", "--depth", "1", "--no-local",
+                   str(self.repo), str(clone)]
         try:
-            git(self.repo, "clone", "--depth", "1", self.repo.as_uri(), str(clone))
+            git(self.repo, "clone", "--depth", "1", "--no-local", str(self.repo), str(clone))
         except subprocess.CalledProcessError as exc:
             self.fail("shallow clone failed (exit %s): %r\nstdout: %s\nstderr: %s" % (
                 exc.returncode, command, exc.stdout, exc.stderr))

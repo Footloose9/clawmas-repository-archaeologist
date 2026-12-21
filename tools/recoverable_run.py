@@ -152,6 +152,7 @@ def run(repo, bundle_path, baseline="main", *, interruption=None):
 
 
 if __name__ == "__main__":
+    import sys
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", required=True)
     parser.add_argument("--bundle", required=True)
@@ -159,6 +160,10 @@ if __name__ == "__main__":
     parser.add_argument("--verify", action="store_true",
                         help="Verify an already committed evidence bundle, re-deriving the report from the live repository without creating files")
     args = parser.parse_args()
-    result = (verify_bundle(args.repo, args.bundle) if args.verify
-              else run(args.repo, args.bundle, args.baseline))
+    try:
+        result = (verify_bundle(args.repo, args.bundle) if args.verify
+                  else run(args.repo, args.bundle, args.baseline))
+    except (OSError, ValueError) as exc:
+        print("recoverable_run: %s" % exc, file=sys.stderr)
+        raise SystemExit(1)
     print(json.dumps(result, sort_keys=True))

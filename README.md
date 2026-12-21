@@ -23,11 +23,11 @@ Requirements: Python 3.10+ and `git`. Standard library only, no network access.
 git clone https://github.com/Footloose9/clawmas-repository-archaeologist.git
 cd clawmas-repository-archaeologist
 
-# optional: install the `ra` command (pip, uv or pipx all work)
+# install the `ra` command (pip, uv or pipx all work; the JSON below uses it)
 pip install .
 
-# build a synthetic ten-branch repository to audit
-python3 tools/generate_fixture.py --repo /tmp/archaeology-challenge
+# build the ten-history synthetic repository used for judging
+python3 tools/generate_judge_ground_truth.py --repo /tmp/archaeology-challenge
 
 # one command -> one dossier
 ra dossier /tmp/archaeology-challenge --out /tmp/archaeology-challenge.dossier-01
@@ -52,7 +52,7 @@ Without installing, the same command is `python3 tools/ra_cli.py dossier ...`. T
 }
 ```
 
-Then open `exhibit.html` in a browser, or check the evidence yourself:
+Then open `exhibit.html` in a browser, or check the evidence yourself. The bundle is stored in a hidden `analysis/.archaeology-bundle-*` directory; `--bundle` takes its committed name (`analysis/evidence`), which resolves through `analysis/evidence.commit`:
 
 ```bash
 ra verify /tmp/archaeology-challenge --bundle /tmp/archaeology-challenge.dossier-01/analysis/evidence
@@ -69,8 +69,8 @@ ra gate --dossier /tmp/archaeology-challenge.dossier-01
 | `restoration/RESTORATION.md` | Human-readable restoration plan: one row per branch with disposition, reason and patch |
 | `restoration/manifest.json` | Machine-readable plan with branch identities and patch digests |
 | `restoration/patches/*.patch` | Proposed patches, including the integration patch for clean merges |
-| `analysis/evidence/` | The committed evidence bundle (`commit.json`, `report.json`, `receipt.json`) |
-| `analysis/evidence.commit` | Marker binding the bundle to its baseline commit |
+| `analysis/.archaeology-bundle-*/` | The committed evidence bundle (`commit.json`, `report.json`, `receipt.json`), published atomically via the marker next to it |
+| `analysis/evidence.commit` | Marker naming the hidden bundle directory and binding it to its baseline commit; `--bundle analysis/evidence` resolves through it |
 | `analysis/workflow.json`, `analysis/*.log` | Run metadata for the engine stages |
 
 ## Dispositions
@@ -113,11 +113,11 @@ A recorded live run on 2026-12-20 (OpenClaw agent `main`, ten-branch synthetic r
 | `ra stress --work-dir DIR` | Build and run the hostile local repository stress corpus |
 | `ra report --corpus LABEL=PATH --out-dir DIR` | Deterministic qualification report over result corpora |
 
-Exit codes are stable: `0` success, `2` refused, failed closed, or verification/gate failure (`ra: <message>` on stderr), `3` analysis or restoration completed without full success.
+Exit codes are stable: `0` success, `2` refused, failed closed, or verification/gate failure (`ra: <message>` on stderr for refused commands; `ra verify` prints a `repository-archaeologist.verify.v1` JSON result with `verified: false`), `3` analysis or restoration completed without full success.
 
 ## Guarantees, and what backs them
 
-- **Read-only by construction.** The engine opens the source repository only for `git` reads and fingerprints it (refs, HEAD, config, object store) before and after; `ra dossier` refuses to publish if the fingerprints differ. `manifest.json` records `source_repository_mutated: false`.
+- **Read-only by construction.** The engine opens the source repository only for `git` reads and fingerprints it (refs, HEAD, config, object store) before and after; `ra dossier` refuses to publish if the fingerprints differ. `manifest.json` records `invariants.source_repository_mutated: false`, and the dossier summary prints the same as `source_mutated: false`.
 - **Tamper-evident.** Evidence files are digest-chained. Appending a single byte to a committed member makes verification fail with `Bundle member digest mismatch` and `sha256 mismatch: .../report.json`: `ra verify` exits `2`, `ra gate` exits `2` with `passed: false`, and the dossier build refuses to publish.
 - **Reproducible.** Verification re-runs the analysis from the live repository and compares digests, rather than trusting the stored output. `verification.re_derived_from_live_repository` is only `true` when that comparison passed.
 - **No side effects anywhere else.** Trial merges happen only inside a temporary clone that is removed afterwards. No network calls, no telemetry, no model in the engine.
@@ -133,7 +133,7 @@ The engine has been exercised inside an NVIDIA OpenShell sandbox under a policy 
 python3 -m unittest discover -s tests -v
 ```
 
-142 tests, about 55 s on Linux, 3 environment-specific skips (Windows-only path checks). CI (`.github/workflows/ci.yml`) runs the suite, builds the synthetic fixture, produces a census and validates the output structure on every push.
+143 tests, about 55 s on Linux, with 3 environment-specific skips (Linux-only confinement checks skip on Windows; Windows path checks skip on Linux). CI (`.github/workflows/ci.yml`) runs the suite, builds the synthetic fixture, produces a census and validates the output structure on every push.
 
 The installed console script is covered end to end: `pip install .` into a clean virtual environment builds a `py3-none-any` wheel, and `ra dossier` from that installation produced the summary shown above (`needs_review`, 5 patches, `source_mutated: false`) in 35 s, with `ra verify` exiting `0`.
 
