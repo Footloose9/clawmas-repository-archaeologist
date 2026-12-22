@@ -356,19 +356,9 @@ def run_one(item, workdir, timeout, restore_timeout, restore_min_branches=0):
             present, patch_count, manifest_error, manifest = _restoration_manifest_stats(restore)
             rec["restoration_manifest_present"] = present
             rec["restoration_patch_count"] = patch_count
+            rec["restore_patches"] = None if manifest_error else patch_count
             if manifest_error:
                 rec["restore_manifest_error"] = manifest_error
-            if manifest_error:
-                rec["restore_patches"] = None
-            elif isinstance(manifest, dict):
-                patches = manifest.get("patches")
-                if patches is None:
-                    patches = manifest.get("trial_patches")
-                if patches is None:
-                    patches = []
-                rec["restore_patches"] = (len(patches)
-                                         if isinstance(patches, list)
-                                         and all(isinstance(p, str) for p in patches) else None)
     except subprocess.TimeoutExpired:
         rec["success"] = False
         rec["error"] = "timeout after %ss" % round(time.time() - t0, 1)
