@@ -50,8 +50,14 @@ class CiGateTests(unittest.TestCase):
     def _write_manifest(self):
         (self.dossier / "manifest.json").write_text(json.dumps(self.manifest), encoding="utf-8")
 
+    def _patch_rerender(self):
+        return mock.patch.object(
+            ci_gate, "_rerender_exhibit",
+            return_value=((self.dossier / "exhibit.html").read_bytes(), ""))
+
     def test_valid_dossier_passes_when_evidence_rederives(self):
-        with mock.patch.object(ci_gate, "_rederive", return_value=(True, "ok")) as rederive:
+        with mock.patch.object(ci_gate, "_rederive", return_value=(True, "ok")) as rederive, \
+                self._patch_rerender():
             result = ci_gate.evaluate(self.dossier)
         self.assertTrue(result["passed"])
         self.assertTrue(result["checks"]["rederivation"])
@@ -90,7 +96,8 @@ class CiGateTests(unittest.TestCase):
         self.manifest["invariants"]["fingerprint_after"] = dict(
             self.manifest["invariants"]["fingerprint_before"])
         self._write_manifest()
-        with mock.patch.object(ci_gate, "_rederive", return_value=(True, "ok")) as rederive:
+        with mock.patch.object(ci_gate, "_rederive", return_value=(True, "ok")) as rederive, \
+                self._patch_rerender():
             result = ci_gate.evaluate(self.dossier)
         self.assertTrue(result["passed"])
         self.assertEqual(result["problems"], [])
@@ -126,7 +133,8 @@ class CiGateTests(unittest.TestCase):
     def test_repo_and_baseline_override_reach_rederivation(self):
         other = self.root / "other"
         other.mkdir()
-        with mock.patch.object(ci_gate, "_rederive", return_value=(True, "ok")) as rederive:
+        with mock.patch.object(ci_gate, "_rederive", return_value=(True, "ok")) as rederive, \
+                self._patch_rerender():
             result = ci_gate.evaluate(self.dossier, repo=other, baseline="trunk")
         self.assertTrue(result["passed"])
         self.assertEqual(result["repository"], str(other.resolve()))
@@ -181,10 +189,12 @@ class CiGateTests(unittest.TestCase):
         rederive.assert_not_called()
 
     def test_cli_exit_zero_on_pass_and_two_on_fail(self):
-        with mock.patch.object(ci_gate, "_rederive", return_value=(True, "ok")):
+        with mock.patch.object(ci_gate, "_rederive", return_value=(True, "ok")), \
+                self._patch_rerender():
             self.assertEqual(ci_gate.main(["--dossier", str(self.dossier)]), 0)
         (self.dossier / "exhibit.html").write_text("tampered\n", encoding="utf-8")
-        with mock.patch.object(ci_gate, "_rederive") as rederive:
+        with mock.patch.object(ci_gate, "_rederive") as rederive, \
+                self._patch_rerender():
             self.assertEqual(ci_gate.main(["--dossier", str(self.dossier)]), 2)
         rederive.assert_not_called()
 
@@ -240,6 +250,53 @@ class GateAnalysisDigestTests(unittest.TestCase):
             result = json.loads(output.getvalue())
             self.assertFalse(result["passed"])
             self.assertIn("analysis exhibit digest", " ".join(result["problems"]))
+
+    def test_full_manifest_and_analysis_rewrite_is_caught_by_rerender(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "repo"
+            repo.mkdir()
+
+            def git(*args):
+                subprocess.run(["git", *args], cwd=repo, check=True,
+                               capture_output=True, text=True)
+
+            git("init", "-q", "-b", "main")
+            git("config", "user.name", "Test")
+            git("config", "user.email", "test@example.invalid")
+            (repo / "README.md").write_text("hello\n", encoding="utf-8")
+            git("add", "README.md")
+            git("commit", "-q", "-m", "base")
+
+            dossier = root / "dossier"
+            built = subprocess.run(
+                [sys.executable, str(ROOT / "tools/ra_cli.py"), "dossier",
+                 str(repo), "--out", str(dossier)],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(built.returncode, 0, built.stderr)
+
+            exhibit = dossier / "exhibit.html"
+            exhibit.write_bytes(exhibit.read_bytes() + b"forged\n")
+            manifest_path = dossier / "manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            meta = manifest["files"]["exhibit.html"]
+            meta["sha256"] = sha(exhibit)
+            meta["bytes"] = exhibit.stat().st_size
+            manifest["analysis"]["exhibit_sha256"] = sha(exhibit)
+            manifest["analysis"]["exhibit_bytes"] = exhibit.stat().st_size
+            manifest_path.write_text(
+                json.dumps(manifest, indent=2, sort_keys=True) + "\n",
+                encoding="utf-8",
+            )
+
+            with contextlib.redirect_stdout(io.StringIO()) as output:
+                rc = ci_gate.main(["--dossier", str(dossier)])
+            self.assertEqual(rc, 2)
+            result = json.loads(output.getvalue())
+            self.assertFalse(result["passed"])
+            self.assertIn("does not match re-rendered evidence exhibit",
+                          " ".join(result["problems"]))
 
 
 if __name__ == "__main__":

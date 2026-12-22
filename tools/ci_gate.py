@@ -15,6 +15,7 @@ import math
 import os
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -177,11 +178,12 @@ def check_invariants(manifest, dossier=None):
     if analysis.get("success") is not True:
         problems.append("analysis was not successful")
     if dossier is not None:
-        # manifest.json is intentionally not self-authenticating, but the
-        # exhibit digest is a second, independent record inside it.  An
-        # attacker can edit the manifest files inventory; they cannot make the
-        # recorded exhibit digest agree with edited bytes unless they rewrite
-        # this field too, which is then visible as a self-inconsistent dossier.
+        # The manifest files inventory is not self-authenticating.  The
+        # exhibit digest is a second record inside it, and evaluate() also
+        # re-renders the exhibit from the live repository and evidence bundle
+        # and requires that output to match both the recorded digest and the
+        # exhibit bytes.  Editing the exhibit alone is therefore caught even
+        # when the manifest hashes are updated consistently.
         exhibit = Path(dossier) / "exhibit.html"
         digest = analysis.get("exhibit_sha256")
         size = analysis.get("exhibit_bytes")
@@ -209,6 +211,24 @@ def _rederive(repo, bundle, baseline, timeout):
         return False, "%s: %s" % (type(exc).__name__, exc)
     detail = ((proc.stdout or "") + (proc.stderr or "")).strip()[-1200:]
     return proc.returncode == 0, detail
+
+
+def _rerender_exhibit(repo, bundle, timeout):
+    """Render the exhibit from the live repo and bundle; return bytes or error."""
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "exhibit.html"
+            proc = winhide.run(
+                [sys.executable, str(TOOLS / "render_evidence_brief.py"),
+                 "--repo", str(repo), "--bundle", str(bundle), "--out", str(out)],
+                cwd=str(TOOLS), capture_output=True, text=True, encoding="utf-8",
+                errors="replace", timeout=timeout)
+            if proc.returncode != 0:
+                detail = ((proc.stdout or "") + (proc.stderr or "")).strip()[-800:]
+                return None, detail
+            return out.read_bytes(), ""
+    except (OSError, subprocess.SubprocessError) as exc:
+        return None, "%s: %s" % (type(exc).__name__, exc)
 
 
 def evaluate(dossier, repo=None, baseline=None, timeout=900.0):
@@ -255,6 +275,24 @@ def evaluate(dossier, repo=None, baseline=None, timeout=900.0):
         detail = "%s (%.1fs)" % (detail, time.time() - started)
         if not ok:
             problems.append("evidence no longer re-derives from the live repository")
+        else:
+            rendered, rerender_detail = _rerender_exhibit(
+                target, dossier / "analysis" / "evidence", timeout)
+            if rendered is None:
+                problems.append("dossier exhibit re-render failed: %s" % rerender_detail)
+            else:
+                analysis = manifest.get("analysis")
+                expected = analysis.get("exhibit_sha256") if isinstance(analysis, dict) else None
+                if hashlib.sha256(rendered).hexdigest() != expected:
+                    problems.append("dossier exhibit does not match re-rendered evidence exhibit")
+                else:
+                    try:
+                        current = (dossier / "exhibit.html").read_bytes()
+                    except OSError as exc:
+                        problems.append("dossier exhibit is unreadable: %s" % exc)
+                    else:
+                        if rendered != current:
+                            problems.append("dossier exhibit differs from re-rendered evidence exhibit")
     return {
         "schema": SCHEMA,
         "passed": not problems,
