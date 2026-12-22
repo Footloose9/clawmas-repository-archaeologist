@@ -76,6 +76,16 @@ class RaCliTests(unittest.TestCase):
         self.assertEqual(ra_cli._classify_portfolio(ok), "needs_review")
         ok["restoration"] = {"class": "sandbox_clone_failed", "status": "failed"}
         self.assertEqual(ra_cli._classify_portfolio(ok), "failed_closed")
+        ok["restoration"] = {"class": "restoration_failed", "status": "failed"}
+        self.assertEqual(ra_cli._classify_portfolio(ok), "failed_closed")
+        ok["restoration"] = {"class": "archive_no_patch_required", "status": "succeeded"}
+        self.assertEqual(ra_cli._classify_portfolio(ok), "success")
+        ok["restoration"] = {"class": "not_recorded", "status": "not_recorded"}
+        self.assertEqual(ra_cli._classify_portfolio(ok), "needs_review")
+        ok["restoration"] = {"class": "restoration_artifacts_unverified", "status": "unknown"}
+        self.assertEqual(ra_cli._classify_portfolio(ok), "needs_review")
+        ok["restoration"] = {}
+        self.assertEqual(ra_cli._classify_portfolio(ok), "needs_review")
         self.assertEqual(ra_cli._classify_portfolio({"analysis": {"succeeded": False}}),
                          "failed_closed")
 

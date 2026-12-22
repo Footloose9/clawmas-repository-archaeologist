@@ -72,7 +72,9 @@ class RestorationArchitectTests(unittest.TestCase):
                 self.assertIsNone(entry["integration_commit"])
                 self.assertTrue((self.root / "restored" / entry["patch"]).is_file())
         self.assertTrue((self.root / "restored" / device["patch"]).is_file())
-        self.assertTrue((self.root / "restored" / "RESTORATION.md").is_file())
+        brief = (self.root / "restored" / "RESTORATION.md").read_text(encoding="utf-8")
+        self.assertIn("does not prove interchangeability or rename intent.", brief)
+        self.assertFalse(any(line.endswith(" or ") for line in brief.splitlines()))
         # The source repository was not mutated.
         self.assertEqual(_source_state(self.repo), self.state_before)
         self.assertFalse((self.repo / "restored").exists())

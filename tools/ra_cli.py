@@ -296,8 +296,10 @@ def cmd_dossier(a):
 
 
 PORTFOLIO_FAILURE = {"binary_or_unreadable_blob_diff_failed", "sandbox_clone_failed",
-                     "not_attempted"}
-PORTFOLIO_REVIEW = {"patch_series_produced", "stage_exited_zero_artifacts_not_retained"}
+                     "not_attempted", "restoration_diff_failed", "restoration_failed"}
+PORTFOLIO_REVIEW = {"patch_series_produced", "stage_exited_zero_artifacts_not_retained",
+                    "restoration_artifacts_unverified"}
+PORTFOLIO_ARCHIVED = {"archive_no_patch_required", "skipped_below_branch_threshold"}
 
 
 def _classify_portfolio(record):
@@ -306,11 +308,15 @@ def _classify_portfolio(record):
         return "failed_closed"
     rest = record.get("restoration") or {}
     klass = rest.get("class")
+    status = rest.get("status")
+    if status == "failed" or klass in PORTFOLIO_FAILURE:
+        return "failed_closed"
     if klass in PORTFOLIO_REVIEW:
         return "needs_review"
-    if klass in PORTFOLIO_FAILURE or rest.get("status") == "failed":
-        return "failed_closed"
-    return "success"
+    if klass in PORTFOLIO_ARCHIVED and status in ("succeeded", "skipped"):
+        return "success"
+    # Unknown or unrecorded restoration state must never be reported as success.
+    return "needs_review"
 
 
 def cmd_skill_path(a):
@@ -372,19 +378,20 @@ def cmd_portfolio(a):
     records = [json.loads(line) for line in
                (report_dir / "validation" / "portfolio_records.jsonl").read_text(encoding="utf-8").splitlines()
                if line.strip()]
-    raw = {}
-    for line in results.read_text(encoding="utf-8").splitlines():
-        if not line.strip():
-            continue
-        row = json.loads(line)
+    raw_rows = [json.loads(line) for line in results.read_text(encoding="utf-8").splitlines()
+                if line.strip()]
+    raw_by_sig = {}
+    for row in raw_rows:
         sig = row.get("sig") or ""
         if sig:
-            raw[sig[:12]] = row
+            raw_by_sig[sig[:12]] = row
     ranked = []
-    for rec in records:
+    for index, rec in enumerate(records):
         rid = rec.get("id", "")
-        key = rid.split(":", 1)[-1]
-        row = raw.get(key, {})
+        key = rid.split(":", 1)[-1].split("#", 1)[0]
+        row = raw_by_sig.get(key, {})
+        if index < len(raw_rows) and (raw_rows[index].get("sig") or "")[:12] == key:
+            row = raw_rows[index]
         rest = rec.get("restoration") or {}
         disposition = _classify_portfolio(rec)
         patch_count = int(rest.get("patch_count") or row.get("restore_patches") or 0)

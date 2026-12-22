@@ -270,27 +270,39 @@ def run_one(item, workdir, timeout, restore_timeout, restore_min_branches=0):
             rec["restore_skipped"] = True
         if rec["success"] and item["branches"] >= restore_min_branches:
             t1 = time.time()
-            ra = winhide.run(
-                [sys.executable, str(TOOLS / "restoration_architect.py"), "--repo", item["path"],
-                 "--bundle", str(out / "evidence"), "--output", str(restore),
-                 "--timeout", str(restore_timeout)],
-                cwd=str(TOOLS.parent), capture_output=True, text=True,
-                timeout=restore_timeout * 4 + 120, env=tool_env())
-            rec["restore_rc"] = ra.returncode
+            try:
+                ra = winhide.run(
+                    [sys.executable, str(TOOLS / "restoration_architect.py"), "--repo", item["path"],
+                     "--bundle", str(out / "evidence"), "--output", str(restore),
+                     "--timeout", str(restore_timeout)],
+                    cwd=str(TOOLS.parent), capture_output=True, text=True,
+                    timeout=restore_timeout * 4 + 120, env=tool_env())
+                rec["restore_rc"] = ra.returncode
+                rec["restore_ok"] = ra.returncode == 0
+                if ra.returncode != 0:
+                    rec["restore_error"] = ((ra.stderr or ra.stdout) or "").strip()[-400:]
+            except subprocess.TimeoutExpired:
+                rec["restore_ok"] = False
+                rec["restore_error"] = "restoration timed out after %ss" % round(time.time() - t1, 1)
+            except Exception as exc:  # noqa: BLE001
+                rec["restore_ok"] = False
+                rec["restore_error"] = "restoration could not launch: %s: %s" % (type(exc).__name__, exc)
             rec["restore_seconds"] = round(time.time() - t1, 1)
-            rec["restore_ok"] = ra.returncode == 0
             mf = restore / "manifest.json"
             rec["restoration_manifest_present"] = mf.is_file()
             if mf.is_file():
-                manifest = json.loads(mf.read_text(encoding="utf-8"))
-                patches = manifest.get("patches") or manifest.get("trial_patches") or []
-                rec["restore_patches"] = len(patches) if isinstance(patches, list) else patches
+                try:
+                    manifest = json.loads(mf.read_text(encoding="utf-8"))
+                except (OSError, ValueError) as exc:
+                    rec["restore_manifest_error"] = "%s: %s" % (type(exc).__name__, exc)
+                    manifest = None
+                if isinstance(manifest, dict):
+                    patches = manifest.get("patches") or manifest.get("trial_patches") or []
+                    rec["restore_patches"] = len(patches) if isinstance(patches, list) else patches
                 pdir = restore / "patches"
                 rec["restoration_patch_count"] = (
                     len([n for n in os.listdir(pdir) if n.endswith(".patch")])
                     if pdir.is_dir() else 0)
-            if ra.returncode != 0:
-                rec["restore_error"] = ((ra.stderr or ra.stdout) or "").strip()[-400:]
     except subprocess.TimeoutExpired:
         rec["success"] = False
         rec["error"] = "timeout after %ss" % round(time.time() - t0, 1)
@@ -299,8 +311,8 @@ def run_one(item, workdir, timeout, restore_timeout, restore_min_branches=0):
         rec["error"] = "%s: %s" % (type(exc).__name__, exc)
     rec["seconds"] = round(time.time() - t0, 1)
     after, after_parts = fingerprint(item["path"])
-    rec["mutated"] = any(before_parts.get(k) is not None and after_parts.get(k) is not None
-                         and before_parts[k] != after_parts[k] for k in before_parts)
+    rec["mutated"] = any(after_parts.get(k) != before_parts[k]
+                         for k in before_parts if before_parts.get(k) is not None)
     rec["fingerprint"] = before[:16]
     rec["fingerprint_unverified"] = any(before_parts.get(k) is None or after_parts.get(k) is None
                                         for k in before_parts)

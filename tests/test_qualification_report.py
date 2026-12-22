@@ -141,6 +141,37 @@ class QualificationReportTests(unittest.TestCase):
             self.assertNotIn("C:\\Users", body)
             self.assertNotIn("withheld", body)
 
+    def test_manifest_with_zero_patches_and_unknown_count_are_honest(self):
+        with tempfile.TemporaryDirectory() as root:
+            results = os.path.join(root, "results.jsonl")
+            rows = []
+            for index, count in enumerate((0, None), start=1):
+                rows.append({
+                    "path": "local-corpus://subject-000%d" % index, "branches": 4,
+                    "baseline": "main", "success": True, "error": None,
+                    "run_dir": "runs/local/subject-000%d" % index, "seconds": 1.0,
+                    "mutated": False, "restore_ok": True, "restore_error": None,
+                    "restore_skipped": False, "fingerprint_unverified": False,
+                    "exhibit_bytes": 10, "restoration_manifest_present": True,
+                    "restoration_patch_count": count, "sig": "c" * 16,
+                    "started": "2026-12-20T00:00:00Z"})
+            with open(results, "w", encoding="utf-8", newline="\n") as fh:
+                for row in rows:
+                    fh.write(json.dumps(row, sort_keys=True) + "\n")
+            out = os.path.join(root, "out")
+            summary, _cases, _ = qr.generate(["local=" + results], out)
+            records = [json.loads(line) for line in open(
+                os.path.join(out, "validation", "local_records.jsonl"),
+                encoding="utf-8") if line.strip()]
+            classes = sorted(record["restoration"]["class"] for record in records)
+            self.assertEqual(classes, ["archive_no_patch_required",
+                                       "restoration_artifacts_unverified"])
+            self.assertEqual(len({record["id"] for record in records}), 2)
+            taxonomy = {row["class"]: row["count"]
+                        for row in summary["restoration_taxonomy"]}
+            self.assertEqual(taxonomy.get("archive_no_patch_required"), 1)
+            self.assertEqual(taxonomy.get("restoration_artifacts_unverified"), 1)
+
     def test_invalid_input_returns_exit_code_two(self):
         with tempfile.TemporaryDirectory() as root:
             code = qr.main(["--corpus", "local=" + os.path.join(root, "absent.jsonl"),

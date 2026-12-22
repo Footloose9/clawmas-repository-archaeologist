@@ -48,6 +48,8 @@ FAILURE_DETAILS = {
 }
 
 RESTORATION_DETAILS = {
+    "archive_no_patch_required": "restoration produced a manifest with no divergent content requiring a trial patch",
+    "restoration_artifacts_unverified": "restoration manifest exists but its patch count could not be established",
     "patch_series_produced": "restoration completed in a disposable clone and retained candidate patches",
     "stage_exited_zero_artifacts_not_retained": "restoration stage exited 0 in an earlier pass; run artifacts were not retained",
     "skipped_below_branch_threshold": "single-branch repository (no non-baseline work to restore)",
@@ -155,7 +157,12 @@ def classify_restoration(raw, manifest_info):
         return "skipped", "skipped_below_branch_threshold", RESTORATION_DETAILS["skipped_below_branch_threshold"]
     if raw.get("restore_ok") is True:
         if manifest_info.get("manifest_present"):
-            return "succeeded", "patch_series_produced", RESTORATION_DETAILS["patch_series_produced"]
+            count = manifest_info.get("patch_count")
+            if count == 0:
+                return "succeeded", "archive_no_patch_required", RESTORATION_DETAILS["archive_no_patch_required"]
+            if isinstance(count, int) and count > 0:
+                return "succeeded", "patch_series_produced", RESTORATION_DETAILS["patch_series_produced"]
+            return "unknown", "restoration_artifacts_unverified", RESTORATION_DETAILS["restoration_artifacts_unverified"]
         return "succeeded", "stage_exited_zero_artifacts_not_retained", RESTORATION_DETAILS["stage_exited_zero_artifacts_not_retained"]
     if raw.get("restore_ok") is False:
         err = raw.get("restore_error") or ""
@@ -562,6 +569,7 @@ def load_corpus(label, path):
 def generate(corpus_specs, out_dir):
     inputs = []
     records = []
+    used_ids = set()
     seen = set()
     for spec in corpus_specs:
         label, path = parse_corpus(spec)
@@ -571,7 +579,14 @@ def generate(corpus_specs, out_dir):
         rows = load_corpus(label, path)
         inputs.append((label, path, sha256_file(path), rows))
         for raw in rows:
-            records.append(normalize_record(label, raw))
+            rec = normalize_record(label, raw)
+            base_id = rec["id"]
+            suffix = 2
+            while rec["id"] in used_ids:
+                rec["id"] = "%s#%d" % (base_id, suffix)
+                suffix += 1
+            used_ids.add(rec["id"])
+            records.append(rec)
     summary = build_summary(inputs, records)
     cases = select_case_studies(records)
     validation_dir = os.path.join(out_dir, "validation")
