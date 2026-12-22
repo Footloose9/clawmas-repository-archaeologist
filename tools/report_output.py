@@ -60,6 +60,10 @@ def _publish_portable(parent, name, output):
             stream.flush()
             os.fsync(stream.fileno())
         os.link(temp, parent / name)
+    except FileExistsError as exc:
+        raise FileExistsError(
+            "output already exists; refusing to overwrite: %s" % (parent / name)
+        ) from exc
     finally:
         if created:
             temp.unlink()

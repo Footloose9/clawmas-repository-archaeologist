@@ -94,6 +94,22 @@ class RaCliTests(unittest.TestCase):
         self.assertEqual(ra_cli._disposition(True, {"archive_content_equivalent": 1}), "success")
         self.assertEqual(ra_cli._disposition(True, {"restoration_candidate": 1}), "needs_review")
 
+    def test_series_failure_returns_two(self):
+        manifest = {
+            "schema": "test",
+            "series_ok": False,
+            "series": {"validated": ["one"]},
+            "summary": {"merged": 1, "commit_failed": 1},
+            "halted": {"step": 2, "branch": "two", "reason": "commit_failed"},
+        }
+        with mock.patch.object(ra_cli.patch_series, "load_synthesis",
+                               return_value={}), \
+                mock.patch.object(ra_cli.patch_series, "build_series",
+                                  return_value=manifest):
+            rc = ra_cli.main(["series", "--repo", "repo", "--synthesis", "s.json",
+                              "--branch", "one", "--out", "out"])
+        self.assertEqual(rc, 2)
+
     def test_report_is_deterministic_from_corpora(self):
         inputs = []
         for label, name in (("local", "local_results.jsonl"),

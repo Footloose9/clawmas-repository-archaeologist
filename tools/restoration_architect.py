@@ -194,7 +194,10 @@ def _candidate_diff(clone_dir, baseline_head, head):
     base = _git(clone_dir, "merge-base", baseline_head, head, check=False).stdout.decode(
         "utf-8", "replace").strip()
     if not base:
-        base = baseline_head
+        # Unrelated histories have no merge base.  Diffing against the
+        # baseline would delete every baseline file and present that as the
+        # branch's work, so refuse to produce a candidate patch.
+        return None, b""
     patch = _git(clone_dir, "diff", "--binary", "--no-ext-diff", base, head).stdout
     return base, patch
 
@@ -227,6 +230,16 @@ def _alternative_branches(report):
     return mapping
 
 
+def _deletions_are_relocations(record):
+    """True when every deletion is the source of an exact-content relocation."""
+    deleted = set(record.get("missing_from_branch_tree") or [])
+    if not deleted:
+        return True
+    sources = {item.get("from_path") for item in
+               (record.get("exact_content_relocation_candidates") or [])}
+    return bool(sources) and deleted <= sources
+
+
 def _classify(record, alternatives):
     """Return (disposition, reason, review_flags) from the report record alone."""
     gate = record.get("recovery_review_gate")
@@ -240,7 +253,14 @@ def _classify(record, alternatives):
         if gate == "REVIEW_HISTORY_ONLY":
             return "archive_no_restoration", "history_already_reverted_in_baseline", []
         return "archive_no_restoration", "tree_matches_baseline", []
-    if changes and all(status == "content_already_in_baseline" for status in statuses):
+    if gate == "MANUAL_REVIEW_OF_UNRELATED_HISTORY":
+        # No merge base exists, so any diff against the baseline is not the
+        # branch's work.  Keep it a human choice and emit no baseline-wiping
+        # candidate patch.
+        return ("candidate_for_human_choice", "unrelated_history_requires_review",
+                ["unrelated_history"])
+    if changes and all(status == "content_already_in_baseline" for status in statuses) \
+            and _deletions_are_relocations(record):
         if record.get("exact_content_relocation_candidates"):
             return ("archive_content_equivalent",
                     "content_already_present_at_another_path", ["rename_intent_unproven"])
@@ -418,12 +438,23 @@ def build_restoration(repo, bundle_path, output, *, branch="restoration/integrat
                 exists = _git(clone_dir, "cat-file", "-e", head + "^{commit}", check=False)
                 entry["alternatives"] = alternatives.get(name, [])
                 if exists.returncode == 0:
-                    base, candidate_patch = _candidate_diff(clone_dir, baseline_head, head)
-                    patch_name = _claim_patch_name(used_patch_names, f"candidate-{_slug(name)}.patch")
-                    (patches / patch_name).write_bytes(candidate_patch)
-                    entry["patch"] = f"patches/{patch_name}"
-                    entry["files"] = _names(clone_dir, base, head)
-                    entry["reason"] = entry["reason"] + ";standalone_candidate_against_baseline"
+                    if gate == "MANUAL_REVIEW_OF_UNRELATED_HISTORY":
+                        entry["reason"] = entry["reason"] + \
+                            ";no_common_ancestor_baseline_patch"
+                    else:
+                        base, candidate_patch = _candidate_diff(clone_dir, baseline_head, head)
+                        if base is None:
+                            entry["reason"] = entry["reason"] + \
+                                ";no_common_ancestor_baseline_patch"
+                            entry["review_flags"].append("no_common_ancestor")
+                        else:
+                            patch_name = _claim_patch_name(
+                                used_patch_names, f"candidate-{_slug(name)}.patch")
+                            (patches / patch_name).write_bytes(candidate_patch)
+                            entry["patch"] = f"patches/{patch_name}"
+                            entry["files"] = _names(clone_dir, base, head)
+                            entry["reason"] = entry["reason"] + \
+                                ";standalone_candidate_against_baseline"
                 else:
                     entry["reason"] = entry["reason"] + ";head_object_missing_in_clone"
                     entry["review_flags"].append("head_object_missing")

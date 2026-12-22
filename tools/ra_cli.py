@@ -324,7 +324,8 @@ def cmd_skill_path(a):
     candidates = [Path(sys.prefix) / "share" / "repository-archaeologist" / "skills" / "repository-archaeologist",
                   TOOLS.parent / "skills" / "repository-archaeologist"]
     for candidate in candidates:
-        if (candidate / "SKILL.md").is_file():
+        if ((candidate / "SKILL.md").is_file()
+                and (candidate / "INTERPRETATION.md").is_file()):
             print(candidate)
             return 0
     raise CliError("repository-archaeologist skill files are not installed; reinstall the package or use a source checkout")
@@ -521,7 +522,10 @@ def cmd_series(a):
         "output": str(a.out.resolve()),
         "mutates_repository": False,
     }, indent=2, sort_keys=True))
-    return 0 if manifest["series_ok"] else 1
+    if not manifest["series_ok"]:
+        raise CliError("series validation failed: %s" % (
+            manifest.get("halted") or "not all requested branches were validated"))
+    return 0
 
 
 def cmd_gate(a):

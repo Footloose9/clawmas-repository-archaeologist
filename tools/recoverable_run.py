@@ -14,6 +14,7 @@ import secrets
 from archaeologist_v2 import analyze
 from execution_receipt import (capture_execution_context, create_receipt,
                                verify_live_checkpoint, verify_persisted_receipt)
+from repo_scope import resolve_baseline
 
 BUNDLE_SCHEMA = "clawmas.archaeologist.evidence-bundle.v1"
 FILES = ("report.json", "receipt.json", "commit.json")
@@ -115,8 +116,13 @@ def verify_bundle(repo, bundle_path, *, rederive=True, expected_baseline=None):
     return receipt
 
 
-def run(repo, bundle_path, baseline="main", *, interruption=None):
+def run(repo, bundle_path, baseline=None, *, interruption=None):
     repo = Path(repo).resolve(strict=True)
+    if baseline is None:
+        try:
+            baseline = resolve_baseline(repo, None)
+        except (ValueError, OSError) as exc:
+            raise ValueError("cannot resolve baseline branch: %s" % exc) from exc
     bundle = Path(bundle_path).absolute()
     parent = bundle.parent.resolve(strict=True)
     if (parent / bundle.name).is_relative_to(repo):
@@ -183,7 +189,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     try:
         result = (verify_bundle(args.repo, args.bundle, expected_baseline=args.baseline)
-                  if args.verify else run(args.repo, args.bundle, args.baseline or "main"))
+                  if args.verify else run(args.repo, args.bundle, args.baseline))
     except (OSError, ValueError) as exc:
         print("recoverable_run: %s" % exc, file=sys.stderr)
         raise SystemExit(1)

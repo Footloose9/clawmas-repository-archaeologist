@@ -27,6 +27,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 
 SUMMARY_SCHEMA = "repository-archaeologist.qualification-summary.v1"
 RECORD_SCHEMA = "repository-archaeologist.qualification-record.v1"
@@ -621,6 +622,23 @@ def load_corpus(label, path):
     return rows
 
 
+def _atomic_write(path, data):
+    directory = os.path.dirname(os.path.abspath(path))
+    fd, tmp = tempfile.mkstemp(prefix=".tmp-", dir=directory)
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
 def generate(corpus_specs, out_dir):
     inputs = []
     records = []
@@ -646,26 +664,27 @@ def generate(corpus_specs, out_dir):
     cases = select_case_studies(records)
     validation_dir = os.path.join(out_dir, "validation")
     os.makedirs(validation_dir, exist_ok=True)
-    for label, _path, _sha, _rows in inputs:
+    for label, path, _sha, _rows in inputs:
         out_path = os.path.join(validation_dir, label + "_records.jsonl")
-        with open(out_path, "w", encoding="utf-8", newline="\n") as fh:
-            for rec in [r for r in records if r["corpus"] == label]:
-                fh.write(json.dumps(rec, sort_keys=True) + "\n")
-    with open(os.path.join(validation_dir, "qualification_summary.json"), "w", encoding="utf-8", newline="\n") as fh:
-        json.dump(summary, fh, indent=2, sort_keys=True)
-        fh.write("\n")
+        if os.path.realpath(path) == os.path.realpath(out_path):
+            raise ValueError("output would overwrite input corpus: %s" % path)
+        payload = "".join(
+            json.dumps(rec, sort_keys=True) + "\n"
+            for rec in (r for r in records if r["corpus"] == label)
+        ).encode("utf-8")
+        _atomic_write(out_path, payload)
+    _atomic_write(os.path.join(validation_dir, "qualification_summary.json"),
+                  (json.dumps(summary, indent=2, sort_keys=True) + "\n").encode("utf-8"))
     cases_doc = {
         "schema": CASES_SCHEMA,
         "selection": "deterministic: largest restored repository per corpus plus one example of each honest edge",
         "selected": len(cases),
         "cases": cases,
     }
-    with open(os.path.join(validation_dir, "case_studies.json"), "w", encoding="utf-8", newline="\n") as fh:
-        json.dump(cases_doc, fh, indent=2, sort_keys=True)
-        fh.write("\n")
+    _atomic_write(os.path.join(validation_dir, "case_studies.json"),
+                  (json.dumps(cases_doc, indent=2, sort_keys=True) + "\n").encode("utf-8"))
     report_path = os.path.join(out_dir, "QUALIFICATION_REPORT.md")
-    with open(report_path, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(render_markdown(summary, cases))
+    _atomic_write(report_path, render_markdown(summary, cases).encode("utf-8"))
     return summary, cases, report_path
 
 

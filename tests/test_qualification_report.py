@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -65,6 +66,19 @@ class QualificationReportTests(unittest.TestCase):
             for row in rows:
                 fh.write(json.dumps(row, sort_keys=True) + "\n")
         return results
+
+    def test_refuses_to_overwrite_input_corpus(self):
+        with tempfile.TemporaryDirectory() as root:
+            results = self._fixture(root)
+            validation = os.path.join(root, "validation")
+            os.makedirs(validation)
+            target = os.path.join(validation, "local_records.jsonl")
+            shutil.copyfile(results, target)
+            before = hashlib.sha256(open(target, "rb").read()).hexdigest()
+            with self.assertRaisesRegex(ValueError, "overwrite input corpus"):
+                qr.generate(["local=" + target], root)
+            after = hashlib.sha256(open(target, "rb").read()).hexdigest()
+            self.assertEqual(before, after)
 
     def test_generates_redacted_deterministic_report_without_touching_inputs(self):
         with tempfile.TemporaryDirectory() as root:

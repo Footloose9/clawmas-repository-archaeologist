@@ -53,7 +53,7 @@ This runs analysis, evidence verification, restoration planning and exhibit rend
 - `<dossier-dir>/verification.log` - output of the independent re-derivation.
 - `<dossier-dir>/exhibit.html` - self-contained offline exhibit the user can open.
 
-See `references/INTERPRETATION.md` (next to this file) for what each field and disposition means.
+See `INTERPRETATION.md` (next to this file) for what each field and disposition means.
 
 ## 5. Optional separate re-verification
 

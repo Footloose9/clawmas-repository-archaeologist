@@ -133,7 +133,7 @@ def check_manifest(dossier, manifest):
     return problems
 
 
-def check_invariants(manifest):
+def check_invariants(manifest, dossier=None):
     problems = []
     if manifest.get("schema") != DOSSIER_SCHEMA:
         problems.append("unexpected dossier schema: %r" % manifest.get("schema"))
@@ -148,7 +148,15 @@ def check_invariants(manifest):
     if inv.get("recommendation_only") is not True:
         problems.append("recommendation_only is not true")
     before, after = inv.get("fingerprint_before"), inv.get("fingerprint_after")
-    if not isinstance(before, str) or not before or not isinstance(after, str) or not after:
+    if isinstance(before, dict) and isinstance(after, dict):
+        # The dossier builder records the full fingerprint object (head,
+        # symbolic ref and refs), not a string.  Compare structurally so a
+        # clean dossier is not rejected for the correct evidence shape.
+        if not before or not after:
+            problems.append("source fingerprint evidence is missing")
+        elif before != after:
+            problems.append("source fingerprint changed between before and after")
+    elif not isinstance(before, str) or not before or not isinstance(after, str) or not after:
         problems.append("source fingerprint evidence is missing")
     elif before != after:
         problems.append("source fingerprint changed between before and after")
@@ -168,6 +176,24 @@ def check_invariants(manifest):
         analysis = {}
     if analysis.get("success") is not True:
         problems.append("analysis was not successful")
+    if dossier is not None:
+        # manifest.json is intentionally not self-authenticating, but the
+        # exhibit digest is a second, independent record inside it.  An
+        # attacker can edit the manifest files inventory; they cannot make the
+        # recorded exhibit digest agree with edited bytes unless they rewrite
+        # this field too, which is then visible as a self-inconsistent dossier.
+        exhibit = Path(dossier) / "exhibit.html"
+        digest = analysis.get("exhibit_sha256")
+        size = analysis.get("exhibit_bytes")
+        if not isinstance(digest, str) or not digest:
+            problems.append("analysis exhibit digest is missing")
+        elif not exhibit.is_file() or exhibit.is_symlink():
+            problems.append("analysis exhibit is missing or not a regular file")
+        elif _sha256(exhibit) != digest:
+            problems.append("analysis exhibit digest does not match exhibit.html")
+        elif (not isinstance(size, int) or isinstance(size, bool) or
+                exhibit.stat().st_size != size):
+            problems.append("analysis exhibit size does not match analysis")
     return problems
 
 
@@ -192,7 +218,7 @@ def evaluate(dossier, repo=None, baseline=None, timeout=900.0):
     dossier = Path(dossier).resolve()
     manifest = _load(dossier / "manifest.json")
     manifest_problems = check_manifest(dossier, manifest)
-    invariant_problems = check_invariants(manifest)
+    invariant_problems = check_invariants(manifest, dossier)
     problems = list(manifest_problems) + list(invariant_problems)
     recorded = manifest.get("repository")
     if not isinstance(recorded, dict):

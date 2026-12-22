@@ -73,10 +73,16 @@ def _disposition(record, alternative_groups):
         if gate == "REVIEW_HISTORY_ONLY":
             return "archive_no_restoration", "history_already_reverted_in_baseline"
         return "archive_no_restoration", "tree_matches_baseline"
+    if gate == "MANUAL_REVIEW_OF_UNRELATED_HISTORY":
+        return "candidate_for_human_choice", "unrelated_history_requires_review"
     if changes and all(s == "content_already_in_baseline" for s in statuses):
-        if record["_relocations"]:
-            return "archive_content_equivalent", "content_already_present_at_another_path"
-        return "archive_content_equivalent", "duplicate_content_already_in_baseline"
+        deleted = set(record.get("deleted_paths") or [])
+        sources = {item.get("from_path") for item in record.get("_relocations") or []}
+        relocations_ok = not deleted or (bool(sources) and deleted <= sources)
+        if relocations_ok:
+            if record["_relocations"]:
+                return "archive_content_equivalent", "content_already_present_at_another_path"
+            return "archive_content_equivalent", "duplicate_content_already_in_baseline"
     if gate == "MANUAL_REVIEW_INCOMPLETE_HISTORY":
         return "candidate_for_human_choice", "incomplete_history_requires_review"
     if not record["_unique"]:

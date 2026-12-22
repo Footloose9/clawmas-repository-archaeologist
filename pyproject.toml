@@ -30,7 +30,10 @@ include-package-data = true
 judge_console_assets = ["*.html", "*.css", "*.js", "*.svg"]
 
 [tool.setuptools.data-files]
-"share/repository-archaeologist/skills/repository-archaeologist" = ["skills/repository-archaeologist/SKILL.md"]
+"share/repository-archaeologist/skills/repository-archaeologist" = [
+    "skills/repository-archaeologist/SKILL.md",
+    "skills/repository-archaeologist/INTERPRETATION.md",
+]
 
 [project.urls]
 Homepage = "https://github.com/Footloose9/clawmas-repository-archaeologist"

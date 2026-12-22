@@ -76,6 +76,7 @@ def _resolve_git_dir():
     for cand in candidates:
         try:
             probe = winhide.run([cand, "--version"], capture_output=True, text=True,
+                                   encoding="utf-8", errors="replace",
                                    timeout=15, env=base_env)
         except (OSError, subprocess.SubprocessError):
             continue
@@ -161,8 +162,12 @@ def _inspect_local_repo(path):
            if GIT_DIR else (shutil.which("git") or "git"))
 
     def run(*args, timeout=20):
-        return winhide.run([git, "-c", "safe.directory=*", "-C", str(root), *args],
-                              capture_output=True, text=True, timeout=timeout, env=env)
+        try:
+            return winhide.run([git, "-c", "safe.directory=*", "-C", str(root), *args],
+                              capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=timeout, env=env)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise ValueError(f"git probe failed: {exc}") from exc
 
     try:
         probe = run("rev-parse", "--git-dir")
@@ -238,7 +243,8 @@ def _run_job_body(job):
             t0 = time.time()
             r = winhide.run(
                 [sys.executable, str(TOOLS / "generate_judge_ground_truth.py"), "--repo", str(src)],
-                capture_output=True, text=True, timeout=180, env=_child_env(),
+                capture_output=True, text=True, encoding="utf-8", errors="replace",
+                timeout=180, env=_child_env(),
             )
             job.emit({"type": "step", "step": 0, "label": "Synthetic repository fixture", "status": "done",
                       "seconds": round(time.time() - t0, 2), "rc": r.returncode,
@@ -258,6 +264,7 @@ def _run_job_body(job):
         proc = winhide.Popen(
             wf_cmd,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+            encoding="utf-8", errors="replace",
             env=_child_env(),
         )
         pump = threading.Thread(target=_pump, args=(proc.stdout, job, 1), daemon=True)
@@ -429,7 +436,8 @@ def _run_forge(job):
         try:
             r = winhide.run(
                 [sys.executable, "-c", FORGE_SCRIPT, str(TOOLS), str(job.repo_path()), str(out), str(work)],
-                capture_output=True, text=True, timeout=(600 if job.local else 240), env=_child_env(),
+                capture_output=True, text=True, encoding="utf-8", errors="replace",
+                timeout=(600 if job.local else 240), env=_child_env(),
             )
         except subprocess.TimeoutExpired:
             return {"ok": False, "error": "forge timed out"}
@@ -465,7 +473,8 @@ def _run_restore(job):
             [sys.executable, str(TOOLS / "restoration_architect.py"),
              "--repo", str(job.repo_path()), "--bundle", str(out / "evidence"),
              "--output", str(dest), "--timeout", str(600 if job.local else 120)],
-            capture_output=True, text=True, timeout=(900 if job.local else 300), env=_child_env(),
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=(900 if job.local else 300), env=_child_env(),
         )
     except subprocess.TimeoutExpired:
         return {"ok": False, "error": "restoration timed out"}
@@ -495,7 +504,8 @@ def _run_verify(job):
         r = winhide.run(
             [sys.executable, str(TOOLS / "recoverable_run.py"), "--repo", str(job.repo_path()),
              "--bundle", str(out / "evidence"), "--verify"],
-            capture_output=True, text=True, timeout=(300 if job.local else 120), env=_child_env(),
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=(300 if job.local else 120), env=_child_env(),
         )
         return {"ok": r.returncode == 0, "rc": r.returncode,
                 "stdout": r.stdout.strip()[-600:], "stderr": r.stderr.strip()[-800:],
@@ -665,7 +675,7 @@ class Handler(BaseHTTPRequestHandler):
                 if repo_arg:
                     try:
                         root, baseline, branches, head = _inspect_local_repo(repo_arg)
-                    except ValueError as exc:
+                    except Exception as exc:
                         shutil.rmtree(tmp, ignore_errors=True)
                         RUN_SLOT.release()
                         return self._json({"ok": False, "error": str(exc)}, 400)

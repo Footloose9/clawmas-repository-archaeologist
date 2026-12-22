@@ -116,6 +116,23 @@ class CrossBranchSynthesisTests(unittest.TestCase):
         self.assertIsNone(c["cluster"])
         self.assertEqual(c["disposition"], "restoration_candidate")
 
+    def test_deletion_blocks_content_equivalent_archive(self):
+        entry = branch("drop", [change("copy.txt", "e" * 64,
+                                      status="content_already_in_baseline")])
+        entry["missing_from_branch_tree"] = ["del.txt"]
+        result = cbs.synthesize(census([entry]))
+        row = result["branches"][0]
+        self.assertFalse(row["disposition"].startswith("archive_"), row)
+        self.assertEqual(row["disposition"], "restoration_candidate")
+
+    def test_unrelated_history_is_a_human_choice(self):
+        entry = branch("orphan", [change("only.txt", "f" * 64)],
+                       gate="MANUAL_REVIEW_OF_UNRELATED_HISTORY")
+        result = cbs.synthesize(census([entry]))
+        row = result["branches"][0]
+        self.assertEqual(row["disposition"], "candidate_for_human_choice")
+        self.assertFalse(row["disposition"].startswith("archive_"), row)
+
     def test_archive_gates_never_become_recovery_candidates(self):
         result = cbs.synthesize(census([
             branch("merged", [change("x.txt", "1" * 64)],

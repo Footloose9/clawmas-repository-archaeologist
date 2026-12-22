@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SKILL_DIR = ROOT / "skills" / "repository-archaeologist"
 SKILL = SKILL_DIR / "SKILL.md"
-INTERPRETATION = SKILL_DIR / "references" / "INTERPRETATION.md"
+INTERPRETATION = SKILL_DIR / "INTERPRETATION.md"
 INTEGRATION = ROOT / "docs" / "OPENCLAW_INTEGRATION.md"
 ARCHITECT = ROOT / "tools" / "restoration_architect.py"
 
@@ -46,7 +46,7 @@ class OpenClawSkillTests(unittest.TestCase):
     def test_skill_names_the_engine_commands_and_fallbacks(self):
         text = SKILL.read_text(encoding="utf-8")
         for needle in ("ra --version", "ra dossier", "ra verify",
-                       "tools/ra_cli.py", "references/INTERPRETATION.md",
+                       "tools/ra_cli.py", "INTERPRETATION.md",
                        "OPERATOR_BRIEF.md", "manifest.json", "RESTORATION.md",
                        "restoration/patches/"):
             self.assertIn(needle, text, needle)
@@ -70,6 +70,13 @@ class OpenClawSkillTests(unittest.TestCase):
         for pattern in (r"sk-[A-Za-z0-9]{8,}", r"(?i)authorization\s*:", r"(?i)password\s*=",
                         r"(?i)api[_-]?key\s*=", r"(?i)bearer\s+[A-Za-z0-9._-]{8,}"):
             self.assertIsNone(re.search(pattern, text), pattern)
+
+    def test_skill_interpretation_is_shipped(self):
+        pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+        self.assertIn("skills/repository-archaeologist/INTERPRETATION.md", pyproject)
+        manifest = (ROOT / "MANIFEST.in").read_text(encoding="utf-8")
+        self.assertIn("recursive-include docs", manifest)
+        self.assertIn("*.jsonl", manifest)
 
     def test_interpretation_documents_every_engine_disposition(self):
         source = ARCHITECT.read_text(encoding="utf-8")

@@ -28,7 +28,9 @@ class CiGateTests(unittest.TestCase):
         manifest = {
             "schema": ci_gate.DOSSIER_SCHEMA,
             "repository": {"root": str(self.repo), "baseline": "main"},
-            "analysis": {"success": True},
+            "analysis": {"success": True,
+                          "exhibit_sha256": sha(artifact),
+                          "exhibit_bytes": artifact.stat().st_size},
             "restoration": {"auto_merge": False, "auto_delete": False},
             "invariants": {"source_repository_mutated": False,
                            "recommendation_only": True,
@@ -78,6 +80,32 @@ class CiGateTests(unittest.TestCase):
             result = ci_gate.evaluate(self.dossier)
         self.assertFalse(result["passed"])
         self.assertIn("unexpected file not in manifest: smuggled.txt", result["problems"])
+
+    def test_dict_fingerprints_pass(self):
+        self.manifest["invariants"]["fingerprint_before"] = {
+            "head": "a" * 40, "symbolic_head": "refs/heads/main", "refs": ""}
+        self.manifest["invariants"]["fingerprint_after"] = dict(
+            self.manifest["invariants"]["fingerprint_before"])
+        self._write_manifest()
+        with mock.patch.object(ci_gate, "_rederive", return_value=(True, "ok")) as rederive:
+            result = ci_gate.evaluate(self.dossier)
+        self.assertTrue(result["passed"])
+        self.assertEqual(result["problems"], [])
+        rederive.assert_called_once()
+
+    def test_manifest_files_update_does_not_override_stale_analysis_digest(self):
+        artifact = self.dossier / "exhibit.html"
+        artifact.write_text("tampered\n", encoding="utf-8")
+        self.manifest["files"]["exhibit.html"] = {
+            "sha256": sha(artifact), "bytes": artifact.stat().st_size}
+        self._write_manifest()
+        with mock.patch.object(ci_gate, "_rederive") as rederive:
+            result = ci_gate.evaluate(self.dossier)
+        self.assertFalse(result["passed"])
+        self.assertFalse(result["checks"]["invariants"])
+        self.assertIn("analysis exhibit digest does not match exhibit.html",
+                      result["problems"])
+        rederive.assert_not_called()
 
     def test_false_invariants_fail_closed(self):
         self.manifest["restoration"]["auto_merge"] = True

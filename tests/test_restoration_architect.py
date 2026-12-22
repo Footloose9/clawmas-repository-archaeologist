@@ -49,6 +49,47 @@ class RestorationArchitectTests(unittest.TestCase):
     def _restore(self, name="restored", **kwargs):
         return build_restoration(self.repo, self.bundle, self.root / name, **kwargs)
 
+    def test_classify_deletion_blocks_content_equivalent_archive(self):
+        record = {
+            "observed_file_changes": [
+                {"path": "copy.txt", "status": "content_already_in_baseline"}],
+            "missing_from_branch_tree": ["del.txt"],
+            "branch_unique_commit_ids": ["c1"],
+            "recovery_review_gate": "MANUAL_REVIEW_OF_UNMERGED_HISTORY",
+        }
+        disposition, reason, flags = _classify(record, {})
+        self.assertEqual(disposition, "restoration_candidate")
+        self.assertEqual(reason, "unique_commits_absent_from_baseline")
+        self.assertEqual(flags, [])
+
+    def test_classify_unrelated_history_is_human_choice(self):
+        record = {
+            "observed_file_changes": [
+                {"path": "only.txt", "status": "new_content"}],
+            "missing_from_branch_tree": [],
+            "branch_unique_commit_ids": ["c1"],
+            "recovery_review_gate": "MANUAL_REVIEW_OF_UNRELATED_HISTORY",
+        }
+        disposition, reason, flags = _classify(record, {})
+        self.assertEqual(disposition, "candidate_for_human_choice")
+        self.assertEqual(reason, "unrelated_history_requires_review")
+        self.assertIn("unrelated_history", flags)
+
+    def test_candidate_diff_refuses_unrelated_history(self):
+        repo = self.root / "unrelated"
+        repo.mkdir()
+        git(repo, "init", "-q", "-b", "main")
+        (repo / "a.txt").write_text("a\n", encoding="utf-8")
+        git(repo, "add", "a.txt")
+        git(repo, "commit", "-q", "-m", "a")
+        base = git(repo, "rev-parse", "HEAD").strip()
+        git(repo, "checkout", "-q", "--orphan", "other")
+        (repo / "b.txt").write_text("b\n", encoding="utf-8")
+        git(repo, "add", "b.txt")
+        git(repo, "commit", "-q", "-m", "b")
+        head = git(repo, "rev-parse", "HEAD").strip()
+        self.assertEqual(_candidate_diff(repo, base, head), (None, b""))
+
     def test_plan_distils_every_fossil_and_preserves_source(self):
         manifest, validation_ok = self._restore()
         self.assertTrue(validation_ok)

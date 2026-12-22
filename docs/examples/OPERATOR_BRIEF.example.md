@@ -38,7 +38,7 @@
 
 - `invariants.source_repository_mutated`: `false`
 - `verification.re_derived_from_live_repository`: `true`
-- Evidence bundle: `/path/to/repo.dossier-01\analysis\.archaeology-bundle-f41b058db98aa76a80a7edf211d616bb`
+- Evidence bundle: `/path/to/repo.dossier-01/analysis/.archaeology-bundle-f41b058db98aa76a80a7edf211d616bb`
 - `analysis/evidence.commit` digest: `f5a5d8445b9ad2e22bfe7f14746e32fd150d20fa00619b99bfd5f5136c29e0d8`
 
 ## Not done

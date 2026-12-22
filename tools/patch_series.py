@@ -175,6 +175,31 @@ def build_series(repo, synthesis, branches, output, *, branch="restoration/serie
             if halted:
                 steps.append(base)
                 continue
+            contained = ra._git(
+                clone, "merge-base", "--is-ancestor", head, validated_head,
+                check=False).returncode == 0
+            if contained:
+                # The branch is already in the integrated history (for example
+                # a parent branch after its descendant was merged).  Record it
+                # as satisfied instead of running an empty merge/commit.
+                base.update(status="already_contained")
+                validated.append(name)
+                steps.append(base)
+                continue
+            branch_merges = ra._decode(
+                ra._git(clone, "rev-list", "--merges", baseline + ".." + head).stdout
+            ).split()
+            if branch_merges:
+                # A selected branch that already contains a merge has a merge
+                # commit whose resolution format-patch would drop.  Refuse the
+                # step instead of emitting a lossy series.mbox.
+                base.update(status="merge_head",
+                            detail="branch contains %d merge commit(s); "
+                                   "format-patch mbox would omit merge resolution" %
+                                   len(branch_merges))
+                halted = {"step": index, "branch": name, "reason": "merge_head"}
+                steps.append(base)
+                continue
             merge = ra._git(clone, "merge", "--no-ff", "--no-commit", "--no-edit", head,
                             env=commit_env, check=False)
             conflicts = ra._names(clone, "--diff-filter=U")
@@ -222,9 +247,11 @@ def build_series(repo, synthesis, branches, output, *, branch="restoration/serie
             validated_head = step_head
             validated.append(name)
         cumulative = ra._git(clone, "diff", "--binary", baseline, validated_head).stdout
+        complete = halted is None and len(validated) == len(branches)
         _write_bytes(staged / "series.patch", cumulative)
-        _write_bytes(staged / "series.mbox",
-                     ra._git(clone, "format-patch", "--stdout", baseline + ".." + validated_head).stdout)
+        if complete:
+            _write_bytes(staged / "series.mbox",
+                         ra._git(clone, "format-patch", "--stdout", baseline + ".." + validated_head).stdout)
         clean = not ra._decode(ra._git(clone, "status", "--porcelain").stdout).strip()
         after_digest, after_head = ra._fingerprint(repo)
         if after_digest != before_digest or after_head != before_head:
@@ -239,11 +266,13 @@ def build_series(repo, synthesis, branches, output, *, branch="restoration/serie
             "baseline_branch": synthesis.get("baseline_branch"),
             "series": {"branch": branch, "requested": list(branches),
                        "validated": validated, "head": validated_head,
-                       "patch": "series.patch", "mbox": "series.mbox",
+                       "patch": "series.patch",
+                       "mbox": "series.mbox" if complete else None,
+                       "complete": complete,
                        "clean_working_tree": clean},
             "steps": steps,
             "halted": halted,
-            "series_ok": len(validated) == len(branches),
+            "series_ok": complete,
             "summary": summary,
             "invariants": {
                 "source_repository_mutated": False,

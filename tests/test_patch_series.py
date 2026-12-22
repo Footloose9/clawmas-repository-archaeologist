@@ -111,6 +111,45 @@ class PatchSeriesTests(unittest.TestCase):
         self.assertEqual(manifest["steps"][1]["conflicts"], ["dir/same file.txt"])
         self.assertTrue((out / "steps" / "01-one.patch").exists())
 
+    def test_already_contained_parent_is_not_merged_again(self):
+        parent = self.branch("parent", {"parent.txt": "parent\n"})
+        git(self.repo, "checkout", "-q", "-b", "child", parent["head"])
+        (self.repo / "child.txt").write_text("child\n", encoding="utf-8")
+        git(self.repo, "add", "child.txt")
+        git(self.repo, "commit", "-q", "-m", "child")
+        git(self.repo, "checkout", "-q", "main")
+        child = {"branch": "child",
+                 "head": git(self.repo, "rev-parse", "child").stdout.decode().strip(),
+                 "disposition": "restoration_candidate"}
+        out = self.root / "out"
+        manifest = ps.build_series(self.repo, self.synthesis([child, parent]),
+                                   ["child", "parent"], out)
+        self.assertTrue(manifest["series_ok"])
+        self.assertEqual([s["status"] for s in manifest["steps"]],
+                         ["merged", "already_contained"])
+        self.assertEqual(manifest["series"]["validated"], ["child", "parent"])
+
+    def test_refuses_branch_with_merge_commit(self):
+        git(self.repo, "checkout", "-q", "-b", "side", self.baseline)
+        (self.repo / "side.txt").write_text("side\n", encoding="utf-8")
+        git(self.repo, "add", "side.txt")
+        git(self.repo, "commit", "-q", "-m", "side")
+        git(self.repo, "checkout", "-q", "main")
+        (self.repo / "main.txt").write_text("main\n", encoding="utf-8")
+        git(self.repo, "add", "main.txt")
+        git(self.repo, "commit", "-q", "-m", "main")
+        git(self.repo, "merge", "--no-ff", "-q", "side", "-m", "merge side")
+        head = git(self.repo, "rev-parse", "HEAD").stdout.decode().strip()
+        row = {"branch": "merged", "head": head,
+               "disposition": "restoration_candidate"}
+        out = self.root / "out"
+        manifest = ps.build_series(self.repo, self.synthesis([row]), ["merged"], out)
+        self.assertFalse(manifest["series_ok"])
+        self.assertEqual(manifest["steps"][0]["status"], "merge_head")
+        self.assertEqual(manifest["halted"]["reason"], "merge_head")
+        self.assertIsNone(manifest["series"]["mbox"])
+        self.assertFalse((out / "series.mbox").exists())
+
     def test_refuses_cluster_branch_and_existing_output(self):
         one = self.branch("one", {"one.txt": "one\n"})
         row = dict(one, disposition="candidate_for_human_choice")
