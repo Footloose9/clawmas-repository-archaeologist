@@ -7,9 +7,21 @@ enforcement solely from a status code without the host-side comparison.
 import argparse
 import json
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, ProxyHandler, build_opener
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 DEFAULT_BASE = "http://192.168.65.254:11434"
+
+
+class _RejectRedirects(HTTPRedirectHandler):
+    """Refuse every redirect so a 3xx can never be scored as the expected 200/403."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def default_opener():
+    # ProxyHandler({}) bypasses ambient proxies; _RejectRedirects fails any 3xx.
+    return build_opener(ProxyHandler({}), _RejectRedirects())
 
 
 def probe(opener, base, path):
@@ -20,7 +32,11 @@ def probe(opener, base, path):
             return {"path": path, "http_status": response.status,
                     "body_discarded": True}
     except HTTPError as error:
-        return {"path": path, "http_status": error.code,
+        try:
+            code = error.code
+        finally:
+            error.close()
+        return {"path": path, "http_status": code,
                 "body_discarded": True}
     except (URLError, TimeoutError, OSError) as error:
         return {"path": path, "http_status": None,
@@ -28,7 +44,7 @@ def probe(opener, base, path):
 
 
 def run(base=DEFAULT_BASE, *, opener=None):
-    opener = opener if opener is not None else build_opener(ProxyHandler({}))
+    opener = opener if opener is not None else default_opener()
     approved = probe(opener, base, "/v1/models")
     disallowed = probe(opener, base, "/api/tags")
     return {"schema": "clawmas.openshell.metadata-egress-witness.v1",

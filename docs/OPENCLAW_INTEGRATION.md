@@ -17,7 +17,7 @@ owner -> OpenClaw agent (skill: repository-archaeologist)
        <dir>/manifest.json, verification.log, restoration/RESTORATION.md, patches/*.patch, exhibit.html
              |  read
              v
-       OpenClaw agent -> writes <dir>/OPERATOR_BRIEF.md -> short reply to owner
+       OpenClaw agent -> writes <dossier-dir>.OPERATOR_BRIEF.md beside the dossier (never inside it) -> short reply to owner
 ```
 
 ## Install the skill
@@ -41,7 +41,7 @@ The recorded run used the OpenClaw CLI against the configured agent:
 
 ```bash
 openclaw agent --agent main --model openai/gpt-5.6-luna --session-id r230-skill-live-1 --thinking low --timeout 150 --json \
-  --message "Use the repository-archaeologist skill to produce a recovery dossier for the Git repository at /path/to/repo into the new output directory /path/to/repo.dossier-01. Do not modify the source repository. Follow the skill's procedure, write OPERATOR_BRIEF.md into the dossier directory, and reply with the disposition, the counts from the restoration summary, and the dossier path."
+  --message "Use the repository-archaeologist skill to produce a recovery dossier for the Git repository at /path/to/repo into the new output directory /path/to/repo.dossier-01. Do not modify the source repository. Follow the skill's procedure, write <dossier-dir>.OPERATOR_BRIEF.md beside the dossier directory, never inside it, and reply with the disposition, the counts from the restoration summary, and the dossier path."
 ```
 
 ## Recorded live run
@@ -60,7 +60,7 @@ Captured on 2026-12-20 against a synthetic ten-branch repository (two unique fea
 | Source mutated | `false` (fingerprint identical before and after) |
 | Re-derived from live repository | `true` |
 | Token usage / cost | 24,100 input, 2,134 output tokens; cost `$0.0111` |
-| Files the agent wrote | `OPERATOR_BRIEF.md` (inside the dossier directory); the engine wrote the rest |
+| Files the agent wrote | `<dossier-dir>.OPERATOR_BRIEF.md` (beside the dossier directory, never inside it); the engine wrote the rest |
 
 The brief the agent wrote contained the repository identity, the engine version, the disposition, every summary count, a five-row review table with branch, disposition, reason and patch path, the integrity block with the `evidence.commit` digest, an explicit "nothing was merged, deleted, moved or pushed" statement, and the owner's next step. All of it is readable from `restoration/RESTORATION.md` and `manifest.json`; the skill forbids inventing rows or counts. A sanitized copy is in [`docs/examples/OPERATOR_BRIEF.example.md`](examples/OPERATOR_BRIEF.example.md), and the run's non-sensitive metadata is in [`docs/examples/live_run_summary.json`](examples/live_run_summary.json).
 

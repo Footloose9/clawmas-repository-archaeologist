@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import subprocess
 import winhide
+import repo_scope
 import sys
 
 
@@ -72,15 +73,17 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--repo", required=True, type=Path)
     p.add_argument("--output", required=True, type=Path)
-    p.add_argument("--baseline", default="main")
+    p.add_argument("--baseline", default=None,
+                   help="baseline branch (default: main, else master, else the branch HEAD points at)")
     p.add_argument("--metadata-base", help="Authorized metadata endpoint; run inside OpenShell")
     p.add_argument("--timeout", type=_positive_timeout, default=300.0,
                    help="Maximum seconds allowed for each child step (default: 300)")
     a = p.parse_args()
     try:
-        repo = a.repo.resolve(strict=True)
-    except OSError as exc:
-        p.error(f"repository unavailable: {exc}")
+        repo = repo_scope.repository_root(a.repo)
+        baseline = repo_scope.resolve_baseline(repo, a.baseline)
+    except (OSError, ValueError) as exc:
+        p.error(str(exc))
     out = a.output.resolve()
     if out == repo or repo in out.parents or out in repo.parents:
         p.error("output must be separate from source")
@@ -95,7 +98,7 @@ def main():
     bundle = out / "evidence"
     common = ["--repo", str(repo), "--bundle", str(bundle)]
     steps = [
-        ("analysis", "recoverable_run.py", common + ["--baseline", a.baseline]),
+        ("analysis", "recoverable_run.py", common + ["--baseline", baseline]),
         ("verification", "recoverable_run.py", common + ["--verify"]),
         ("exhibit", "render_evidence_brief.py", common + ["--out", str(out / "exhibit.html")]),
     ]
@@ -143,7 +146,7 @@ def main():
     steps_ok = (not interrupted and not timed_out and len(results) == len(steps)
                 and all(r["exit_code"] == 0 for r in results))
     success = steps_ok and evidence is not None
-    summary = {"success": success, "steps": results,
+    summary = {"success": success, "baseline": baseline, "steps": results,
                "interrupted": interrupted,
                "timed_out": timed_out,
                "report": "evidence.commit",

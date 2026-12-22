@@ -113,7 +113,7 @@ openclaw skills --agent main install ./skills/repository-archaeologist
 openclaw skills --agent main info repository-archaeologist --json
 ```
 
-A recorded live run on 2026-12-20 (OpenClaw agent `main`, ten-branch synthetic repository): 16 tool calls, 0 failures, 111 s wall time, disposition `needs_review`, 5 patches, `source_mutated: false`, `re_derived_from_live_repository: true`. The agent's only write was `OPERATOR_BRIEF.md` inside the dossier directory. Full transcript shape, command and caveats: [docs/OPENCLAW_INTEGRATION.md](docs/OPENCLAW_INTEGRATION.md).
+A recorded live run on 2026-12-20 (OpenClaw agent `main`, ten-branch synthetic repository): 16 tool calls, 0 failures, 111 s wall time, disposition `needs_review`, 5 patches, `source_mutated: false`, `re_derived_from_live_repository: true`. The agent's only write was `<dossier-dir>.OPERATOR_BRIEF.md` beside the dossier directory (never inside it). Full transcript shape, command and caveats: [docs/OPENCLAW_INTEGRATION.md](docs/OPENCLAW_INTEGRATION.md).
 
 ## Command reference
 
@@ -151,7 +151,7 @@ The engine has been exercised inside an NVIDIA OpenShell sandbox under a policy 
 python3 -m unittest discover -s tests -v
 ```
 
-171 tests with 3 environment-specific skips (Linux-only confinement checks skip on Windows; Windows path checks skip on Linux). The suite includes long Git-history fixtures (atomic evidence bundling, restoration trial merges and stress replay); a full run on this Windows machine takes about 15 minutes. CI (`.github/workflows/ci.yml`) runs the suite, installs the package to check the `ra --version` entry point, builds the synthetic fixture, produces a census and validates the output structure on every push.
+183 tests with 3 environment-specific skips (Linux-only confinement checks skip on Windows; Windows path checks skip on Linux). The suite includes long Git-history fixtures (atomic evidence bundling, restoration trial merges and stress replay); a full run on this Windows machine takes about 15 minutes. CI (`.github/workflows/ci.yml`) runs the suite, installs the package to check the `ra --version` entry point, `ra skill-path` and that the judge-console assets resolve from the installed package, builds the synthetic fixture, produces a census and validates the output structure on every push.
 
 The installed console script is covered end to end: `pip install .` into a clean virtual environment builds a `py3-none-any` wheel, and `ra dossier` from that installation produced the summary shown above (`needs_review`, 5 patches, `source_mutated: false`) in 35 s, with `ra verify` exiting `0`.
 

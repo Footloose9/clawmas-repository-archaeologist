@@ -11,6 +11,7 @@ import winhide
 import cross_branch_synthesis
 import patch_series
 import ci_gate
+import repo_scope
 import sys
 
 __version__ = "1.0.0"
@@ -62,7 +63,10 @@ def _json_from(proc, script):
 
 
 def _source_separate(source, target):
-    source = Path(source).resolve()
+    try:
+        source = repo_scope.repository_root(source)
+    except ValueError as exc:
+        raise CliError(str(exc)) from exc
     target = Path(target).resolve()
     if target == source or source in target.parents or target in source.parents:
         raise CliError("output must be separate from the source repository")
@@ -133,13 +137,21 @@ def _tree_digests(root, exclude=()):
     return files
 
 
+def _baseline(repo, requested):
+    try:
+        return repo_scope.resolve_baseline(repo, requested)
+    except (ValueError, OSError) as exc:
+        raise CliError(str(exc)) from exc
+
+
 def cmd_analyze(a):
     repo, out = _source_separate(a.repo, a.out)
+    baseline = _baseline(repo, a.baseline)
     if out.exists():
         raise CliError("output already exists; refusing to overwrite: %s" % out)
     before = _fingerprint(repo)
     proc = _run("run_workflow.py", ["--repo", repo, "--output", out,
-                                    "--baseline", a.baseline, "--timeout", a.timeout])
+                                    "--baseline", baseline, "--timeout", a.timeout])
     after = _fingerprint(repo)
     if before != after:
         raise CliError("source repository changed during analysis; refusing to claim success")
@@ -198,19 +210,20 @@ def _disposition(workflow_ok, plan_summary):
 
 def cmd_dossier(a):
     repo, out = _source_separate(a.repo, a.out)
+    baseline = _baseline(repo, a.baseline)
     if out.exists():
         raise CliError("output already exists; refusing to overwrite: %s" % out)
     before = _fingerprint(repo)
     out.mkdir(parents=True, exist_ok=False)
     analysis = out / "analysis"
     proc = _run("run_workflow.py", ["--repo", repo, "--output", analysis,
-                                    "--baseline", a.baseline, "--timeout", a.timeout])
+                                    "--baseline", baseline, "--timeout", a.timeout])
     workflow = _json_from(proc, "run_workflow.py")
     if not workflow.get("success") or proc.returncode != 0:
         raise CliError("analysis failed closed; partial evidence kept at %s" % analysis)
     bundle = analysis / "evidence"
     verify = _run("recoverable_run.py", ["--repo", repo, "--bundle", bundle,
-                                         "--baseline", a.baseline, "--verify"])
+                                         "--baseline", baseline, "--verify"])
     (out / "verification.log").write_text(
         (verify.stdout or "") + (verify.stderr or ""), encoding="utf-8", newline="\n")
     if verify.returncode != 0:
@@ -243,7 +256,7 @@ def cmd_dossier(a):
         "schema": SCHEMA_DOSSIER,
         "tool": "repository-archaeologist",
         "disposition": disposition,
-        "repository": {"root": str(repo), "baseline": a.baseline},
+        "repository": {"root": str(repo), "baseline": baseline},
         "analysis": {
             "success": True,
             "workflow_sha256": _sha256(analysis / "workflow.json"),
@@ -298,6 +311,17 @@ def _classify_portfolio(record):
     if klass in PORTFOLIO_FAILURE or rest.get("status") == "failed":
         return "failed_closed"
     return "success"
+
+
+def cmd_skill_path(a):
+    """Print the OpenClaw skill directory, from an installed wheel or a source checkout."""
+    candidates = [Path(sys.prefix) / "share" / "repository-archaeologist" / "skills" / "repository-archaeologist",
+                  TOOLS.parent / "skills" / "repository-archaeologist"]
+    for candidate in candidates:
+        if (candidate / "SKILL.md").is_file():
+            print(candidate)
+            return 0
+    raise CliError("repository-archaeologist skill files are not installed; reinstall the package or use a source checkout")
 
 
 def cmd_portfolio(a):
@@ -534,7 +558,8 @@ def build_parser():
     q = sub.add_parser("analyze", help="analyze one repository and emit evidence + exhibit")
     q.add_argument("repo", type=Path)
     q.add_argument("--out", required=True, type=Path)
-    q.add_argument("--baseline", default="main")
+    q.add_argument("--baseline", default=None,
+                   help="baseline branch (default: main, else master, else the branch HEAD points at)")
     q.add_argument("--timeout", type=positive, default=300.0)
     q.set_defaults(func=cmd_analyze)
 
@@ -557,9 +582,13 @@ def build_parser():
     q = sub.add_parser("dossier", help="build a self-contained review dossier for one repository")
     q.add_argument("repo", type=Path)
     q.add_argument("--out", required=True, type=Path)
-    q.add_argument("--baseline", default="main")
+    q.add_argument("--baseline", default=None,
+                   help="baseline branch (default: main, else master, else the branch HEAD points at)")
     q.add_argument("--timeout", type=positive, default=300.0)
     q.set_defaults(func=cmd_dossier)
+
+    q = sub.add_parser("skill-path", help="print the OpenClaw skill directory for this installation")
+    q.set_defaults(func=cmd_skill_path)
 
     q = sub.add_parser("portfolio", help="scan local repositories and rank recovery opportunities")
     q.add_argument("repos", nargs="*", help="explicit repository paths")

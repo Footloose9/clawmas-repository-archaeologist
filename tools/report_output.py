@@ -53,8 +53,9 @@ def _publish_portable(parent, name, output):
     temp = parent / (".archaeology-" + secrets.token_hex(16))
     created = False
     try:
-        with temp.open("x", encoding="utf-8", newline="") as stream:
-            created = True
+        raw = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        created = True
+        with os.fdopen(raw, "w", encoding="utf-8", newline="") as stream:
             stream.write(output)
             stream.flush()
             os.fsync(stream.fileno())

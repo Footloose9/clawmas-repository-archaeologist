@@ -1,0 +1,4 @@
+include README.md SECURITY.md LICENSE pyproject.toml
+recursive-include skills *.md
+recursive-include docs *.md *.json *.txt
+recursive-include tools/judge_console_assets *.html *.css *.js *.svg

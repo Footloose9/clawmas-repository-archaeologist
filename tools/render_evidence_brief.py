@@ -8,9 +8,12 @@ import argparse
 from collections import Counter
 from html import escape
 import json
+import sys
 from pathlib import Path
 
+import repo_scope
 from recoverable_run import committed_bundle_path, verify_bundle
+from report_output import write_report
 
 
 def _h(value):
@@ -126,12 +129,16 @@ def main():
     parser.add_argument("--bundle", required=True)
     parser.add_argument("--out", required=True)
     args = parser.parse_args()
-    html = render(args.repo, args.bundle)
-    destination = Path(args.out).absolute()
-    if not destination.parent.is_dir():
-        raise ValueError("Output parent directory does not exist")
-    with destination.open("x", encoding="utf-8", newline="\n") as stream:
-        stream.write(html)
+    try:
+        repo = repo_scope.repository_root(args.repo)
+        html = render(repo, args.bundle)
+        destination = Path(args.out).absolute()
+        if not destination.parent.is_dir():
+            raise ValueError("Output parent directory does not exist")
+        write_report(repo, destination, html)
+    except (ValueError, OSError) as exc:
+        print(f"render_evidence_brief: {exc}", file=sys.stderr)
+        raise SystemExit(2)
     print(json.dumps({"output": str(destination), "bytes": destination.stat().st_size}))
 
 

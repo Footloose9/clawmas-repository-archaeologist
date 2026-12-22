@@ -35,7 +35,7 @@ git -C <repo> rev-parse --abbrev-ref HEAD
 git -C <repo> rev-parse HEAD
 ```
 
-The baseline is `main` by default. Pass `--baseline <name>` only when the user names another baseline branch.
+The CLI detects the repository's default branch itself (`main` when present, else `master`, else the branch HEAD points at). Pass `--baseline <name>` only when the user names another baseline branch; never guess one.
 
 ## 3. Build the dossier
 

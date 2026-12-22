@@ -30,7 +30,19 @@ from urllib.parse import parse_qs, urlparse, urlsplit
 
 TOOLS = Path(__file__).resolve().parent
 CANDIDATE = TOOLS.parent
-ASSETS = TOOLS / "judge_console_assets"
+def _assets_dir():
+    """Locate console assets in an installed wheel or in a source checkout."""
+    try:
+        from importlib.resources import files
+        packaged = Path(str(files("judge_console_assets")))
+        if (packaged / "index.html").is_file():
+            return packaged
+    except (ImportError, ModuleNotFoundError, TypeError, ValueError):
+        pass
+    return TOOLS / "judge_console_assets"
+
+
+ASSETS = _assets_dir()
 STEP_FILES = (
     ("analysis.log", 2, "Census analysis (read-only Git census)"),
     ("verification.log", 3, "Independent verification (re-derives from live repo)"),
@@ -139,7 +151,7 @@ def _inspect_local_repo(path):
         raise ValueError("repository path is empty")
     root = Path(raw).expanduser()
     try:
-        root = root.resolve()
+        root = root.resolve(strict=True)
     except OSError as exc:
         raise ValueError(f"cannot resolve path: {exc}")
     if not root.is_dir():
@@ -161,6 +173,10 @@ def _inspect_local_repo(path):
     bare = run("rev-parse", "--is-bare-repository")
     if bare.returncode == 0 and bare.stdout.strip() == "true":
         raise ValueError("bare repositories have no working tree to inspect; point at a working clone")
+    top = run("rev-parse", "--show-toplevel")
+    if top.returncode != 0 or not top.stdout.strip():
+        raise ValueError("cannot resolve the repository top-level directory")
+    root = Path(top.stdout.strip()).resolve(strict=True)
     refs = run("for-each-ref", "--format=%(refname:short)", "refs/heads", timeout=30)
     if refs.returncode != 0:
         raise ValueError("cannot read local branches: " + (refs.stderr or "").strip()[:200])
@@ -779,8 +795,9 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.host not in ("127.0.0.1", "localhost", "::1"):
         raise SystemExit("judge console is loopback-only; refusing non-local host")
-    if not ASSETS.is_dir():
-        raise SystemExit(f"missing console assets: {ASSETS}")
+    assets = _assets_dir()
+    if not assets.is_dir() or not (assets / "index.html").is_file():
+        raise SystemExit(f"missing console assets: {assets}")
     removed = prune_stale_jobs()
     if removed:
         print(f"pruned {removed} stale console scratch director{'y' if removed == 1 else 'ies'}")
