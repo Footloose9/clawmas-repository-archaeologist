@@ -151,7 +151,7 @@ The engine has been exercised inside an NVIDIA OpenShell sandbox under a policy 
 python3 -m unittest discover -s tests -v
 ```
 
-144 tests, about 55 s on Linux, with 3 environment-specific skips (Linux-only confinement checks skip on Windows; Windows path checks skip on Linux). On Windows the same suite takes about 11 minutes. CI (`.github/workflows/ci.yml`) runs the suite, builds the synthetic fixture, produces a census and validates the output structure on every push.
+171 tests with 3 environment-specific skips (Linux-only confinement checks skip on Windows; Windows path checks skip on Linux). The suite includes long Git-history fixtures (atomic evidence bundling, restoration trial merges and stress replay); a full run on this Windows machine takes about 15 minutes. CI (`.github/workflows/ci.yml`) runs the suite, installs the package to check the `ra --version` entry point, builds the synthetic fixture, produces a census and validates the output structure on every push.
 
 The installed console script is covered end to end: `pip install .` into a clean virtual environment builds a `py3-none-any` wheel, and `ra dossier` from that installation produced the summary shown above (`needs_review`, 5 patches, `source_mutated: false`) in 35 s, with `ra verify` exiting `0`.
 
@@ -174,6 +174,7 @@ The installed console script is covered end to end: `pip install .` into a clean
 - [docs/RECEIPT_TRANSPARENCY.md](docs/RECEIPT_TRANSPARENCY.md) - what the execution receipt does and does not attest
 - [docs/QUALIFICATION.md](docs/QUALIFICATION.md) - qualification runs and results
 - [docs/UPSTREAM_EVIDENCE.md](docs/UPSTREAM_EVIDENCE.md) - real mcporter/OpenShell dossiers, patch-size fix, and what is not claimed
+- [SECURITY.md](SECURITY.md) - supported versions, private vulnerability reporting, security model
 
 ## License
 

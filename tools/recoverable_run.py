@@ -40,14 +40,22 @@ def _sync_directory(path):
 
 
 def _read_commit(bundle):
-    meta = json.loads((bundle / "commit.json").read_bytes())
-    if meta.get("schema") != BUNDLE_SCHEMA or set(meta.get("files", {})) != {"report.json", "receipt.json"}:
+    try:
+        meta = json.loads((bundle / "commit.json").read_bytes())
+    except (OSError, ValueError) as exc:
+        raise ValueError("Invalid bundle manifest: %s" % exc) from exc
+    files = meta.get("files") if isinstance(meta, dict) else None
+    if (not isinstance(meta, dict) or meta.get("schema") != BUNDLE_SCHEMA or
+            not isinstance(files, dict) or set(files) != {"report.json", "receipt.json"}):
         raise ValueError("Unsupported or incomplete bundle manifest")
     for name in ("report.json", "receipt.json"):
         f = bundle / name
         if f.is_symlink() or not f.is_file():
             raise ValueError("Bundle member missing or linked")
-        if hashlib.sha256(f.read_bytes()).hexdigest() != meta["files"][name]:
+        digest = files.get(name)
+        if not isinstance(digest, str) or len(digest) != 64:
+            raise ValueError("Bundle member digest is malformed")
+        if hashlib.sha256(f.read_bytes()).hexdigest() != digest:
             raise ValueError("Bundle member digest mismatch")
     return meta
 
@@ -57,7 +65,12 @@ def committed_bundle_path(bundle_path):
     marker = target.with_name(target.name + ".commit")
     if not marker.is_file() or marker.is_symlink():
         raise ValueError("No committed evidence marker")
-    metadata = json.loads(marker.read_bytes())
+    try:
+        metadata = json.loads(marker.read_bytes())
+    except (OSError, ValueError) as exc:
+        raise ValueError("Invalid committed evidence marker: %s" % exc) from exc
+    if not isinstance(metadata, dict):
+        raise ValueError("Invalid committed evidence marker")
     stage_name = metadata.get("stage")
     if (not isinstance(stage_name, str) or
             not stage_name.startswith(".archaeology-bundle-") or
@@ -71,15 +84,23 @@ def committed_bundle_path(bundle_path):
     return stage
 
 
-def verify_bundle(repo, bundle_path, *, rederive=True):
+def verify_bundle(repo, bundle_path, *, rederive=True, expected_baseline=None):
     bundle = committed_bundle_path(bundle_path)
     meta = _read_commit(bundle)
     report_bytes = (bundle / "report.json").read_bytes()
-    receipt = json.loads((bundle / "receipt.json").read_bytes())
+    try:
+        receipt = json.loads((bundle / "receipt.json").read_bytes())
+    except (OSError, ValueError) as exc:
+        raise ValueError("Invalid receipt: %s" % exc) from exc
+    if not isinstance(receipt, dict):
+        raise ValueError("Invalid receipt")
     if receipt.get("pre_execution_context_matched") is not True:
         raise ValueError("Receipt lacks pre-execution context")
+    if expected_baseline is not None and receipt.get("baseline") != expected_baseline:
+        raise ValueError("Requested baseline %r does not match receipt baseline %r"
+                         % (expected_baseline, receipt.get("baseline")))
     verify_persisted_receipt(repo, report_bytes, receipt)
-    if meta.get("report_sha256") != receipt["sha256"]:
+    if meta.get("report_sha256") != receipt.get("sha256"):
         raise ValueError("Commit and receipt report digests disagree")
     if rederive:
         # The receipt chain proves internal consistency only; anyone able to write
@@ -88,7 +109,7 @@ def verify_bundle(repo, bundle_path, *, rederive=True):
         # fabricated report cannot be verified. The live reference snapshot is
         # re-checked afterwards to bound the derivation window.
         live = Path(repo).resolve(strict=True)
-        if _encode(analyze(live, receipt["baseline"])) != report_bytes:
+        if _encode(analyze(live, receipt.get("baseline"))) != report_bytes:
             raise ValueError("Report content differs from live re-derivation")
         verify_live_checkpoint(live, report_bytes, receipt)
     return receipt
@@ -156,13 +177,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", required=True)
     parser.add_argument("--bundle", required=True)
-    parser.add_argument("--baseline", default="main")
+    parser.add_argument("--baseline", default=None)
     parser.add_argument("--verify", action="store_true",
                         help="Verify an already committed evidence bundle, re-deriving the report from the live repository without creating files")
     args = parser.parse_args()
     try:
-        result = (verify_bundle(args.repo, args.bundle) if args.verify
-                  else run(args.repo, args.bundle, args.baseline))
+        result = (verify_bundle(args.repo, args.bundle, expected_baseline=args.baseline)
+                  if args.verify else run(args.repo, args.bundle, args.baseline))
     except (OSError, ValueError) as exc:
         print("recoverable_run: %s" % exc, file=sys.stderr)
         raise SystemExit(1)

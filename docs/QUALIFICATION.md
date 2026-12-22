@@ -1,6 +1,6 @@
 # Qualification evidence: OpenShell-native archaeology prototype
 
-**Status:** Functional sandbox workload, deterministic evidence verification, and a behavioral network boundary witness are confirmed. R209 is a completed cloud-controlled OpenClaw/OpenShell qualification; public entry gates remain open.
+**Status:** historical R209 qualification evidence, preserved as written at the time. Current version, test count, and verification scope are documented in [README.md](../README.md); this page is an incremental engineering log, not a description of the `v1.0.0` release.
 
 ## Scope
 

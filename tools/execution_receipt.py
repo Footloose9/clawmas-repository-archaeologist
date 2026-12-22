@@ -16,12 +16,25 @@ def capture_refs(repo):
 
 
 def verify_live_checkpoint(repo, report_bytes, receipt):
+    if not isinstance(receipt, dict):
+        raise ValueError("Receipt must be a JSON object")
+    expected_refs = receipt.get("refs")
+    if not isinstance(expected_refs, dict) or any(
+            not isinstance(key, str) or not isinstance(value, str)
+            for key, value in expected_refs.items()):
+        raise ValueError("Receipt refs must map names to object ids")
+    baseline = receipt.get("baseline")
+    if not isinstance(baseline, str) or baseline not in expected_refs:
+        raise ValueError("Receipt baseline is absent from its refs")
+    expected_digest = receipt.get("sha256")
+    if not isinstance(expected_digest, str) or len(expected_digest) != 64:
+        raise ValueError("Receipt digest is missing or malformed")
     before = capture_refs(repo)
-    if before != receipt["refs"]:
+    if before != expected_refs:
         raise ValueError("Live repository reference mismatch")
     digest = checkpoint_identity(
-        report_bytes, receipt["baseline"], before[receipt["baseline"]],
-        expected_refs=before, expected_digest=receipt["sha256"])
+        report_bytes, baseline, before[baseline],
+        expected_refs=before, expected_digest=expected_digest)
     if capture_refs(repo) != before:
         raise ValueError("References changed during checkpoint verification")
     return digest
@@ -105,6 +118,8 @@ def publish_receipt(repo, destination, receipt):
 
 
 def verify_persisted_receipt(repo, report_bytes, receipt):
+    if not isinstance(receipt, dict):
+        raise ValueError("Receipt must be a JSON object")
     if receipt.get("schema") != "clawmas.archaeologist.execution-receipt.v1":
         raise ValueError("Unsupported receipt schema")
     identity_before = repository_identity(repo)
@@ -119,25 +134,35 @@ def verify_persisted_receipt(repo, report_bytes, receipt):
 
 def checkpoint_identity(report_bytes, expected_baseline, expected_head, *,
                         expected_refs, expected_digest):
-    report = json.loads(report_bytes)
+    try:
+        report = json.loads(report_bytes)
+    except (TypeError, ValueError):
+        raise ValueError("Checkpoint report is not valid JSON")
+    if not isinstance(report, dict):
+        raise ValueError("Checkpoint report must be a JSON object")
     if report.get("schema") != "clawmas.archaeologist.census.v2":
         raise ValueError("Unsupported checkpoint schema")
     if report.get("baseline_branch") != expected_baseline:
         raise ValueError("Checkpoint baseline mismatch")
     if report.get("baseline_head") != expected_head:
         raise ValueError("Checkpoint head mismatch")
-    branches = report["branches"]
-    if report["branch_count_excluding_baseline"] != len(branches):
+    branches = report.get("branches")
+    if not isinstance(branches, list):
+        raise ValueError("Checkpoint branches must be a list")
+    if report.get("branch_count_excluding_baseline") != len(branches):
         raise ValueError("Checkpoint branch count mismatch")
-    if any(b.get("auto_merge_authorized") is not False or
+    if any(not isinstance(b, dict) or b.get("auto_merge_authorized") is not False or
            b.get("auto_delete_authorized") is not False for b in branches):
         raise ValueError("Checkpoint contains unsupported authority")
     refs = {expected_baseline: expected_head}
     for branch in branches:
-        name = branch["branch"]
+        name = branch.get("branch")
+        head = branch.get("head")
+        if not isinstance(name, str) or not name or not isinstance(head, str) or not head:
+            raise ValueError("Checkpoint branch entry is malformed")
         if name in refs:
             raise ValueError("Duplicate checkpoint branch")
-        refs[name] = branch["head"]
+        refs[name] = head
     if refs != expected_refs:
         raise ValueError("Checkpoint reference mismatch")
     digest = hashlib.sha256(report_bytes).hexdigest()

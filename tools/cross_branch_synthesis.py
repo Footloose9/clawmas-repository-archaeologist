@@ -32,7 +32,7 @@ def _sorted(values):
 def _branch_record(branch):
     changes = branch.get("observed_file_changes") or []
     present = {}
-    deleted = set()
+    deleted = set(branch.get("missing_from_branch_tree") or [])
     for change in changes:
         path = change.get("path")
         if not path:
@@ -40,7 +40,8 @@ def _branch_record(branch):
         status = change.get("status")
         if status == "deleted_from_branch" or change.get("git_object") is None:
             deleted.add(path)
-        else:
+            present.pop(path, None)
+        elif path not in deleted:
             present[path] = change.get("sha256")
     return {
         "branch": branch.get("branch"),
@@ -123,15 +124,33 @@ def synthesize(report):
     if not isinstance(branches, list):
         raise SynthesisError("census report has no branches list")
     baseline = report.get("baseline_branch")
+    for branch in branches:
+        if not isinstance(branch, dict):
+            raise SynthesisError("census branch entry must be a JSON object")
+        changes = branch.get("observed_file_changes")
+        if changes is not None and (not isinstance(changes, list) or
+                                    any(not isinstance(c, dict) for c in changes)):
+            raise SynthesisError("census branch file changes must be JSON objects")
     records = [_branch_record(b) for b in branches if b.get("branch") and b.get("branch") != baseline]
+    if len({r["branch"] for r in records}) != len(records):
+        raise SynthesisError("census report has duplicate branch names")
     by_name = {r["branch"]: r for r in records}
 
     equivalence_groups = []
     alternative_groups = {}
     eligible = {name for name, record in by_name.items()
                 if not _disposition(record, {})[0].startswith("archive_")}
-    for group in report.get("cross_branch_content_equivalence") or []:
-        occurrences = [o for o in group.get("occurrences") or []
+    raw_groups = report.get("cross_branch_content_equivalence") or []
+    if not isinstance(raw_groups, list):
+        raise SynthesisError("census equivalence groups must be a list")
+    for group in raw_groups:
+        if not isinstance(group, dict):
+            raise SynthesisError("census equivalence group must be a JSON object")
+        raw_occurrences = group.get("occurrences") or []
+        if not isinstance(raw_occurrences, list) or any(
+                not isinstance(o, dict) for o in raw_occurrences):
+            raise SynthesisError("census equivalence occurrences must be JSON objects")
+        occurrences = [o for o in raw_occurrences
                        if o.get("branch") in eligible]
         names = _sorted({o.get("branch") for o in occurrences})
         if len(names) < 2:

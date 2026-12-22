@@ -1,10 +1,13 @@
 import hashlib
 import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
 import ci_gate
 
 
@@ -107,6 +110,43 @@ class CiGateTests(unittest.TestCase):
             result = ci_gate.evaluate(self.dossier)
         self.assertFalse(result["passed"])
         self.assertIn("repository not found", " ".join(result["problems"]))
+        rederive.assert_not_called()
+
+    def test_manifest_path_escaping_the_dossier_fails_closed(self):
+        outside = self.root / "secret.txt"
+        outside.write_text("outside\n", encoding="utf-8")
+        self.manifest["files"]["../secret.txt"] = {"sha256": sha(outside),
+                                                   "bytes": outside.stat().st_size}
+        self._write_manifest()
+        with mock.patch.object(ci_gate, "_rederive") as rederive:
+            result = ci_gate.evaluate(self.dossier)
+        self.assertFalse(result["passed"])
+        self.assertFalse(result["checks"]["manifest"])
+        self.assertIn("unsafe manifest path", " ".join(result["problems"]))
+        rederive.assert_not_called()
+
+    def test_malformed_invariants_object_fails_closed(self):
+        self.manifest["invariants"] = ["source_repository_mutated", False]
+        self.manifest["restoration"] = "disabled"
+        self.manifest["analysis"] = None
+        self._write_manifest()
+        with mock.patch.object(ci_gate, "_rederive") as rederive:
+            result = ci_gate.evaluate(self.dossier)
+        self.assertFalse(result["passed"])
+        self.assertFalse(result["checks"]["invariants"])
+        joined = " ".join(result["problems"])
+        self.assertIn("invariants is not an object", joined)
+        self.assertIn("restoration is not an object", joined)
+        self.assertIn("analysis was not successful", joined)
+        rederive.assert_not_called()
+
+    def test_unrecorded_repository_does_not_fall_back_to_cwd(self):
+        del self.manifest["repository"]
+        self._write_manifest()
+        with mock.patch.object(ci_gate, "_rederive") as rederive:
+            result = ci_gate.evaluate(self.dossier)
+        self.assertFalse(result["passed"])
+        self.assertIn("repository is not recorded", " ".join(result["problems"]))
         rederive.assert_not_called()
 
     def test_cli_exit_zero_on_pass_and_two_on_fail(self):

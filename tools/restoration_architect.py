@@ -54,6 +54,10 @@ def _clean_git_env():
         "GIT_NO_REPLACE_OBJECTS": "1",
         "GIT_NO_LAZY_FETCH": "1",
         "GIT_OPTIONAL_LOCKS": "0",
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CONFIG_SYSTEM": os.devnull,
+        "GIT_ATTR_NOSYSTEM": "1",
     })
     return base
 
@@ -68,27 +72,113 @@ def _git(cwd, *args, env=None, check=True):
     full_env = _clean_git_env()
     if env:
         full_env.update(env)
-    result = winhide.run([GIT, "-c", "safe.directory=*", "-c", "core.autocrlf=false",
-                          "-C", str(cwd), *args], capture_output=True,
-                            env=full_env, timeout=180)
+    label = "git " + " ".join(args[:3])
+    try:
+        result = winhide.run([GIT, "-c", "safe.directory=*", "-c", "core.autocrlf=false",
+                              "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false",
+                              "-C", str(cwd), *args], capture_output=True,
+                             env=full_env, timeout=180)
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError(label + " timed out after 180s") from exc
+    except OSError as exc:
+        raise ValueError(label + " could not start: %s" % exc) from exc
     if check and result.returncode != 0:
-        raise ValueError("git " + " ".join(args[:3]) + " failed: " +
+        raise ValueError(label + " failed: " +
                          result.stderr.decode("utf-8", "replace").strip()[:300])
     return result
 
 
+def _working_tree_entries(repo, status):
+    """Hash untracked file contents named by porcelain-v1 -z status output."""
+    entries = []
+    tokens = status.split(b"\0")
+    index = 0
+    while index < len(tokens):
+        token = tokens[index]
+        index += 1
+        if len(token) < 4 or token[2:3] != b" ":
+            continue
+        code = token[:2]
+        path_bytes = token[3:]
+        if b"R" in code or b"C" in code:
+            index += 1  # skip the original path that follows a rename/copy record
+        if code != b"??":
+            continue
+        rel = os.fsdecode(path_bytes)
+        target = Path(repo) / rel
+        try:
+            if target.is_symlink():
+                payload = os.fsencode(os.readlink(target))
+                entries.append(b"link\0" + path_bytes + b"\0" + hashlib.sha256(payload).hexdigest().encode())
+            elif target.is_file():
+                hasher = hashlib.sha256()
+                with open(target, "rb") as handle:
+                    for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                        hasher.update(chunk)
+                entries.append(b"file\0" + path_bytes + b"\0" + hasher.hexdigest().encode())
+            else:
+                entries.append(b"other\0" + path_bytes)
+        except OSError as exc:
+            entries.append(b"error\0" + path_bytes + b"\0" + type(exc).__name__.encode())
+    return entries
+
+
 def _fingerprint(repo):
-    """Digest of every ref, HEAD and working-tree state of the source repo."""
-    parts = [_git(repo, "for-each-ref", "--format=%(refname) %(objectname)").stdout,
-             _git(repo, "rev-parse", "HEAD").stdout,
-             _git(repo, "status", "--porcelain", "--untracked-files=all").stdout]
+    """Digest refs, HEAD, status, tracked diffs and untracked contents."""
+    refs = _git(repo, "for-each-ref", "--format=%(refname) %(objectname)").stdout
+    head = _git(repo, "rev-parse", "HEAD").stdout
+    status = _git(repo, "status", "--porcelain", "-z", "--untracked-files=all").stdout
+    tracked = _git(repo, "diff", "--binary", "--no-ext-diff", "--no-textconv", "HEAD").stdout
+    working = b"\0".join(_working_tree_entries(repo, status))
+    parts = [b"refs\0" + refs, b"head\0" + head, b"status\0" + status,
+             b"diff\0" + tracked, b"untracked\0" + working]
     digest = hashlib.sha256(b"\0".join(parts)).hexdigest()
-    return digest, parts[1].decode().strip()
+    return digest, head.decode().strip()
 
 
 def _slug(name):
     clean = re.sub(r"[^A-Za-z0-9._-]+", "_", str(name)).strip("._") or "branch"
     return clean[:80]
+
+
+def _is_full_head(value):
+    """True for a full SHA-1 or SHA-256 object name (never an option)."""
+    return isinstance(value, str) and bool(re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", value))
+
+
+def _valid_branch_name(name):
+    """Conservative Git branch-name check before passing it to checkout -B."""
+    if not isinstance(name, str) or not name or name.startswith("-"):
+        return False
+    if name.endswith(("/", ".", ".lock")) or "//" in name or ".." in name or "@{" in name:
+        return False
+    return not bool(re.search(r"[\x00-\x20\x7f~^:?*\[\\]", name))
+
+
+def _resolve_new_path(path):
+    """Resolve symlinks in the existing prefix of a path that may not exist yet."""
+    absolute = Path(os.path.normpath(str(Path(path).absolute())))
+    parts = []
+    current = absolute
+    while not current.exists():
+        if current.parent == current:
+            break
+        parts.append(current.name)
+        current = current.parent
+    base = current.resolve(strict=True) if current.exists() else current
+    return base.joinpath(*reversed(parts))
+
+
+def _claim_patch_name(used, base):
+    """Return a unique patch filename, preserving the first claimant's name."""
+    stem = base[:-6] if base.endswith(".patch") else base
+    name = base if base.endswith(".patch") else base + ".patch"
+    n = 2
+    while name in used:
+        name = f"{stem}-{n}.patch"
+        n += 1
+    used.add(name)
+    return name
 
 
 def _candidate_diff(clone_dir, baseline_head, head):
@@ -193,14 +283,19 @@ def build_restoration(repo, bundle_path, output, *, branch="restoration/integrat
     verify or the request violates the read-only invariants.
     """
     repo = Path(repo).resolve(strict=True)
-    bundle_path = Path(bundle_path).absolute()
-    output = Path(output).absolute()
+    bundle_path = Path(os.path.normpath(str(Path(bundle_path).absolute())))
+    output = _resolve_new_path(output)
     if output == repo or repo in output.parents or output in repo.parents:
         raise ValueError("output must be separate from source")
-    if not branch.startswith("restoration/"):
-        raise ValueError("restoration branch must live under restoration/")
+    if output.exists() or output.is_symlink():
+        raise ValueError("output already exists: %s" % output)
+    if not branch.startswith("restoration/") or not _valid_branch_name(branch):
+        raise ValueError("restoration branch must live under restoration/ and be a valid ref name")
+    before_digest, before_head = _fingerprint(repo)
     verify_bundle(repo, bundle_path)  # re-derives from the live repo; raises on forgery
     stage = committed_bundle_path(bundle_path)
+    if output == stage or stage in output.parents:
+        raise ValueError("output must be separate from the evidence bundle")
     report_bytes = (stage / "report.json").read_bytes()
     receipt_bytes = (stage / "receipt.json").read_bytes()
     report = json.loads(report_bytes)
@@ -215,21 +310,17 @@ def build_restoration(repo, bundle_path, output, *, branch="restoration/integrat
     if constraints.get("mutates_repository") or constraints.get("merges_branches") or constraints.get("deletes_files"):
         raise ValueError("Bundle declares repository-mutating constraints; refusing to restore")
     baseline_head = report.get("baseline_head")
-    if not isinstance(baseline_head, str) or not re.fullmatch(r"[0-9a-f]{40}", baseline_head):
+    if not _is_full_head(baseline_head):
         raise ValueError("Report lacks a valid baseline head")
     baseline_date = _git(repo, "show", "-s", "--format=%cI", baseline_head).stdout.decode().strip()
 
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.mkdir(parents=False, exist_ok=False)
-    patches = output / "patches"
-    patches.mkdir()
-
-    before_digest, before_head = _fingerprint(repo)
     sandbox = Path(tempfile.mkdtemp(prefix="restoration-architect-"))
+    patches = sandbox / "artifacts" / "patches"
     commit_env = {"GIT_AUTHOR_DATE": baseline_date, "GIT_COMMITTER_DATE": baseline_date}
     started = time.time()
     manifest = None
     try:
+        patches.mkdir(parents=True)
         clone = winhide.run([GIT, "clone", "--quiet", "--no-hardlinks", "--no-checkout",
                                 str(repo), str(sandbox / "clone")],
                                capture_output=True, env=_clean_git_env(),
@@ -247,9 +338,14 @@ def build_restoration(repo, bundle_path, output, *, branch="restoration/integrat
         alternatives = _alternative_branches(report)
         entries = []
         integrated = []
+        used_patch_names = set()
         for index, record in enumerate(report.get("branches", []), start=1):
+            if not isinstance(record, dict):
+                raise ValueError("Report branch record is not an object")
             name = record.get("branch", "")
             head = record.get("head", "")
+            if not isinstance(name, str) or not name or not _is_full_head(head):
+                raise ValueError("Report branch record lacks a valid branch or head")
             gate = record.get("recovery_review_gate")
             disposition, reason, flags = _classify(record, alternatives)
             entry = {
@@ -301,7 +397,7 @@ def build_restoration(repo, bundle_path, output, *, branch="restoration/integrat
                     new_head = _decode(_git(clone_dir, "rev-parse", "HEAD").stdout).strip()
                     entry["integration_commit"] = new_head
                     entry["files"] = _names(clone_dir, previous_head, new_head)
-                    patch_name = f"{index:02d}-{_slug(name)}.patch"
+                    patch_name = _claim_patch_name(used_patch_names, f"{index:02d}-{_slug(name)}.patch")
                     (patches / patch_name).write_bytes(
                         _git(clone_dir, "diff", "--binary", "--no-ext-diff",
                              previous_head, new_head).stdout)
@@ -313,11 +409,14 @@ def build_restoration(repo, bundle_path, output, *, branch="restoration/integrat
                 entry["alternatives"] = alternatives.get(name, [])
                 if exists.returncode == 0:
                     base, candidate_patch = _candidate_diff(clone_dir, baseline_head, head)
-                    patch_name = f"candidate-{_slug(name)}.patch"
+                    patch_name = _claim_patch_name(used_patch_names, f"candidate-{_slug(name)}.patch")
                     (patches / patch_name).write_bytes(candidate_patch)
                     entry["patch"] = f"patches/{patch_name}"
                     entry["files"] = _names(clone_dir, base, head)
                     entry["reason"] = entry["reason"] + ";standalone_candidate_against_baseline"
+                else:
+                    entry["reason"] = entry["reason"] + ";head_object_missing_in_clone"
+                    entry["review_flags"].append("head_object_missing")
             entries.append(entry)
 
         final_head = _decode(_git(clone_dir, "rev-parse", "HEAD").stdout).strip()
@@ -337,7 +436,7 @@ def build_restoration(repo, bundle_path, output, *, branch="restoration/integrat
                               "ok": run.returncode == 0,
                               "stdout_tail": (run.stdout or "")[-600:],
                               "stderr_tail": (run.stderr or "")[-600:]}
-            except FileNotFoundError as exc:
+            except OSError as exc:
                 validation = {"command": list(check), "rc": None, "ok": False,
                               "error": f"validation command unavailable: {exc}"}
             except subprocess.TimeoutExpired:
@@ -384,20 +483,28 @@ def build_restoration(repo, bundle_path, output, *, branch="restoration/integrat
             },
             "seconds": round(time.time() - started, 2),
         }
+        after_digest, after_head = _fingerprint(repo)
+        manifest["invariants"]["source_fingerprint_after"] = after_digest
+        manifest["invariants"]["source_head_after"] = after_head
+        if after_digest != before_digest or after_head != before_head:
+            raise RuntimeError("Source repository changed during restoration")
+        output.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            output.mkdir(parents=False, exist_ok=False)
+        except FileExistsError as exc:
+            raise ValueError("output already exists: %s" % output) from exc
+        try:
+            shutil.copytree(patches, output / "patches")
+            (output / "manifest.json").write_text(
+                json.dumps(manifest, indent=2, sort_keys=True) + "\n",
+                encoding="utf-8", newline="\n")
+            (output / "RESTORATION.md").write_text(render_markdown(manifest), encoding="utf-8", newline="\n")
+        except BaseException:
+            shutil.rmtree(output, ignore_errors=True)
+            raise
+        return manifest, validation_ok
     finally:
         shutil.rmtree(sandbox, ignore_errors=True)
-
-    if not manifest["invariants"].get("source_fingerprint_before"):
-        manifest["invariants"]["source_fingerprint_before"] = before_digest
-    after_digest, after_head = _fingerprint(repo)
-    manifest["invariants"]["source_fingerprint_after"] = after_digest
-    manifest["invariants"]["source_head_after"] = after_head
-    if after_digest != before_digest or after_head != before_head:
-        raise RuntimeError("Source repository changed during restoration")
-    (output / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n",
-                                          encoding="utf-8", newline="\n")
-    (output / "RESTORATION.md").write_text(render_markdown(manifest), encoding="utf-8", newline="\n")
-    return manifest, validation_ok
 
 
 def render_markdown(manifest):
@@ -453,7 +560,7 @@ def main():
     try:
         manifest, validation_ok = build_restoration(
             a.repo, a.bundle, a.output, branch=a.branch, check=a.check, timeout=a.timeout)
-    except (ValueError, OSError) as exc:
+    except (ValueError, OSError, RuntimeError, subprocess.SubprocessError) as exc:
         print(f"restoration_architect: {exc}", file=sys.stderr)
         raise SystemExit(2)
     print(json.dumps({

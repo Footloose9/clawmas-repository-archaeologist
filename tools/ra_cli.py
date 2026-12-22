@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -76,10 +77,14 @@ def _git(repo, *args):
     if not git:
         raise CliError("git executable not found")
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")}
-    env.update({"GIT_TERMINAL_PROMPT": "0", "GIT_NO_REPLACE_OBJECTS": "1",
+    env.update({"GIT_CONFIG_NOSYSTEM": "1", "GIT_ATTR_NOSYSTEM": "1",
+                "GIT_TERMINAL_PROMPT": "0", "GIT_NO_REPLACE_OBJECTS": "1",
                 "GIT_NO_LAZY_FETCH": "1", "GIT_OPTIONAL_LOCKS": "0"})
-    proc = winhide.run([git, "-c", "safe.directory=*", "-C", str(repo), *args],
-                          capture_output=True, text=True, timeout=90, env=env)
+    proc = winhide.run([git, "-c", "safe.directory=*", "-c", "core.autocrlf=false",
+                        "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false",
+                        "-C", str(repo), *args],
+                          capture_output=True, text=True, encoding="utf-8", errors="replace",
+                          timeout=90, env=env)
     if proc.returncode:
         raise CliError("git %s failed: %s" % (" ".join(args), proc.stderr.strip()[:300]))
     return proc.stdout
@@ -161,8 +166,10 @@ def cmd_verify(a):
     repo, bundle = _source_separate(a.repo, a.bundle)
     if not _bundle_exists(bundle):
         raise CliError("committed evidence marker not found: %s" % bundle.with_name(bundle.name + ".commit"))
-    proc = _run("recoverable_run.py", ["--repo", repo, "--bundle", bundle,
-                                       "--baseline", a.baseline, "--verify"])
+    argv = ["--repo", repo, "--bundle", bundle, "--verify"]
+    if a.baseline is not None:
+        argv += ["--baseline", a.baseline]
+    proc = _run("recoverable_run.py", argv)
     ok = proc.returncode == 0
     print(json.dumps({"schema": "repository-archaeologist.verify.v1",
                       "verified": ok, "bundle": str(bundle),
@@ -307,11 +314,11 @@ def cmd_portfolio(a):
         corpus_args += ["--repos-from", str(repos_file)]
     for extra in a.include_repos or []:
         corpus_args += ["--include-repos", extra]
-    corpus_args += ["--workers", a.workers, "--timeout", a.timeout,
-                    "--restore-timeout", a.restore_timeout,
-                    "--restore-min-branches", a.restore_min_branches]
+    corpus_args += ["--workers", str(a.workers), "--timeout", str(a.timeout),
+                    "--restore-timeout", str(a.restore_timeout),
+                    "--restore-min-branches", str(a.restore_min_branches)]
     if a.limit:
-        corpus_args += ["--limit", a.limit]
+        corpus_args += ["--limit", str(a.limit)]
     if a.list_only:
         corpus_args += ["--list-only"]
     proc = _run("run_local_corpus.py", corpus_args, echo=True)
@@ -450,7 +457,7 @@ def cmd_series(a):
         manifest = patch_series.build_series(
             a.repo, patch_series.load_synthesis(a.synthesis), a.branch, a.out,
             branch=a.series_branch, check=a.check, timeout=a.timeout)
-    except patch_series.SeriesError as exc:
+    except (patch_series.SeriesError, ValueError) as exc:
         raise CliError(str(exc)) from exc
     print(json.dumps({
         "schema": manifest["schema"],
@@ -482,8 +489,26 @@ def build_parser():
     sub = p.add_subparsers(dest="command", required=True)
 
     def positive(v):
-        x = float(v)
-        if x <= 0:
+        try:
+            x = float(v)
+        except (TypeError, ValueError):
+            raise argparse.ArgumentTypeError("must be a positive number")
+        if not math.isfinite(x) or x <= 0:
+            raise argparse.ArgumentTypeError("must be a finite positive number")
+        return x
+
+    def nonnegative_int(v):
+        try:
+            x = int(v)
+        except (TypeError, ValueError):
+            raise argparse.ArgumentTypeError("must be an integer")
+        if x < 0:
+            raise argparse.ArgumentTypeError("must be nonnegative")
+        return x
+
+    def positive_int(v):
+        x = nonnegative_int(v)
+        if x == 0:
             raise argparse.ArgumentTypeError("must be positive")
         return x
 
@@ -497,7 +522,8 @@ def build_parser():
     q = sub.add_parser("verify", help="re-derive and verify evidence at BASE (marker BASE.commit)")
     q.add_argument("repo", type=Path)
     q.add_argument("--bundle", required=True, type=Path)
-    q.add_argument("--baseline", default="main")
+    q.add_argument("--baseline", default=None,
+                   help="optional expected baseline; must match the receipt when given")
     q.set_defaults(func=cmd_verify)
 
     q = sub.add_parser("restore", help="distil a restoration plan from verified evidence at BASE (marker BASE.commit)")
@@ -522,11 +548,11 @@ def build_parser():
     q.add_argument("--scan", action="append", help="directory tree to scan (repeatable)")
     q.add_argument("--repos-from", help="JSON list of repository paths")
     q.add_argument("--include-repos", action="append", help="explicit extra repository paths")
-    q.add_argument("--workers", default="2")
-    q.add_argument("--timeout", default="300")
-    q.add_argument("--restore-timeout", default="120")
-    q.add_argument("--restore-min-branches", default="2")
-    q.add_argument("--limit", default="0")
+    q.add_argument("--workers", type=positive_int, default=2)
+    q.add_argument("--timeout", type=positive, default=300.0)
+    q.add_argument("--restore-timeout", type=positive, default=120.0)
+    q.add_argument("--restore-min-branches", type=positive_int, default=2)
+    q.add_argument("--limit", type=nonnegative_int, default=0)
     q.add_argument("--list-only", action="store_true")
     q.set_defaults(func=cmd_portfolio)
 
@@ -538,13 +564,13 @@ def build_parser():
     q = sub.add_parser("stress", help="build and run the hostile local repository stress corpus")
     q.add_argument("--work-dir", required=True, type=Path)
     q.add_argument("--out", type=Path, default=None)
-    q.add_argument("--many-branches", type=int, default=850)
+    q.add_argument("--many-branches", type=positive_int, default=850)
     q.add_argument("--only", nargs="+", default=None, help="run only named stress cases")
-    q.add_argument("--timeout", type=int, default=None,
+    q.add_argument("--timeout", type=positive_int, default=None,
                    help="override per-case analysis ceiling (default: manifest value)")
-    q.add_argument("--restore-timeout", type=int, default=None,
+    q.add_argument("--restore-timeout", type=positive_int, default=None,
                    help="override restoration ceiling (default: manifest value)")
-    q.add_argument("--build-timeout", type=int, default=300)
+    q.add_argument("--build-timeout", type=positive_int, default=300)
     q.set_defaults(func=cmd_stress)
 
     q = sub.add_parser("synthesize", help="group unrecovered branches into human review clusters")
@@ -559,7 +585,7 @@ def build_parser():
                    help="branch to apply in order; repeat for each step")
     q.add_argument("--out", required=True, type=Path)
     q.add_argument("--series-branch", default="restoration/series")
-    q.add_argument("--timeout", type=float, default=120.0)
+    q.add_argument("--timeout", type=positive, default=120.0)
     q.add_argument("--check", nargs=argparse.REMAINDER, default=None, metavar="ARG",
                    help="optional validation command run after each step (must be last)")
     q.set_defaults(func=cmd_series)

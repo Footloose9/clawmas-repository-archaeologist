@@ -5,6 +5,7 @@ _sys.path.insert(0, str(_Path(__file__).resolve().parents[1] / "tools"))
 """Tests for the restoration architect: the Yang that acts on verified fossils."""
 import hashlib
 import json
+import os
 import subprocess
 import winhide
 import sys
@@ -125,6 +126,18 @@ class RestorationArchitectTests(unittest.TestCase):
             build_restoration(self.repo, self.bundle, self.repo / "restored")
         with self.assertRaisesRegex(ValueError, "restoration/"):
             self._restore("bad-branch", branch="main")
+        self.assertEqual(_source_state(self.repo), self.state_before)
+
+    def test_dotdot_output_inside_source_from_parent_is_refused(self):
+        old = os.getcwd()
+        os.chdir(self.repo.parent)
+        try:
+            with self.assertRaisesRegex(ValueError, "separate from source"):
+                build_restoration(self.repo, self.bundle,
+                                  Path("trap") / ".." / self.repo.name / "plan")
+        finally:
+            os.chdir(old)
+        self.assertFalse((self.repo / "plan").exists())
         self.assertEqual(_source_state(self.repo), self.state_before)
 
     def test_validation_command_runs_against_restored_clone(self):

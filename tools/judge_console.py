@@ -16,6 +16,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import winhide
 import sys
@@ -471,8 +472,15 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        if self.close_connection:
+            self.send_header("Connection", "close")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Content-Security-Policy",
+                         "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+                         "script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'")
+        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
@@ -485,15 +493,31 @@ class Handler(BaseHTTPRequestHandler):
         port = self.server.server_port
         return host in (f"127.0.0.1:{port}", f"localhost:{port}", f"[::1]:{port}")
 
+    def _origin_ok(self):
+        port = self.server.server_port
+        allowed = (f"http://127.0.0.1:{port}", f"http://localhost:{port}", f"http://[::1]:{port}")
+        origin = (self.headers.get("Origin") or "").strip().lower()
+        if origin and origin not in allowed:
+            return False
+        site = (self.headers.get("Sec-Fetch-Site") or "").strip().lower()
+        return site in ("", "same-origin", "none")
+
     def _body(self):
-        length = int(self.headers.get("Content-Length") or 0)
-        if length > 100000:
-            length = 0
+        if (self.headers.get("Transfer-Encoding") or "").strip():
+            raise ValueError("chunked request bodies are not supported")
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            raise ValueError("invalid Content-Length")
+        if length < 0:
+            raise ValueError("invalid Content-Length")
+        if length > 1000000:
+            raise ValueError("request body too large")
         raw = self.rfile.read(length) if length else b"{}"
         try:
             return json.loads(raw.decode("utf-8"))
-        except ValueError:
-            return {}
+        except (ValueError, UnicodeDecodeError):
+            raise ValueError("request body is not valid UTF-8 JSON")
 
     def _job(self, qs):
         jid = (qs.get("id") or [""])[0]
@@ -540,14 +564,31 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if not self._host_ok():
+            self.close_connection = True
             return self._send(403, b"loopback host required", "text/plain")
+        if not self._origin_ok():
+            self.close_connection = True
+            return self._json({"ok": False, "error": "cross-origin request rejected"}, 403)
+        ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        if ctype and ctype != "application/json":
+            self.close_connection = True
+            return self._json({"ok": False, "error": "Content-Type must be application/json"}, 415)
         url = urlparse(self.path)
-        body = self._body()
+        try:
+            body = self._body()
+        except ValueError as exc:
+            self.close_connection = True
+            return self._json({"ok": False, "error": str(exc)}, 400)
+        if not isinstance(body, dict):
+            return self._json({"ok": False, "error": "JSON object body required"}, 400)
         if url.path == "/api/run":
+            repo_value = body.get("repo")
+            if repo_value is not None and not isinstance(repo_value, str):
+                return self._json({"ok": False, "error": "repo must be a string"}, 400)
             if not RUN_SLOT.acquire(blocking=False):
                 return self._json({"ok": False, "error": "an analysis is already running; wait for it to finish"}, 429)
             try:
-                repo_arg = (body.get("repo") or "").strip() if isinstance(body, dict) else ""
+                repo_arg = (repo_value or "").strip()
                 tmp = tempfile.mkdtemp(prefix="judge-console-")
                 job = Job(tmp)
                 job.started = time.time()
@@ -572,9 +613,18 @@ class Handler(BaseHTTPRequestHandler):
             except BaseException:
                 RUN_SLOT.release()
                 raise
-            threading.Thread(target=_run_and_release, args=(job,), daemon=True).start()
+            try:
+                threading.Thread(target=_run_and_release, args=(job,), daemon=True).start()
+            except BaseException:
+                with JOBS_LOCK:
+                    JOBS.pop(job.id, None)
+                shutil.rmtree(job.dir, ignore_errors=True)
+                RUN_SLOT.release()
+                raise
             return self._json({"id": job.id})
         jid = body.get("id", "")
+        if not isinstance(jid, str):
+            return self._json({"ok": False, "error": "id must be a string"}, 400)
         with JOBS_LOCK:
             job = JOBS.get(jid)
         if not job:
@@ -646,10 +696,20 @@ def prune_stale_jobs(max_age_seconds=24 * 3600):
     return removed
 
 
+def _port(value):
+    try:
+        port = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError("port must be an integer")
+    if not 0 <= port <= 65535:
+        raise argparse.ArgumentTypeError("port must be between 0 and 65535")
+    return port
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--host", default="127.0.0.1", help="loopback only")
-    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--host", default="127.0.0.1", help="loopback only: 127.0.0.1, localhost or ::1")
+    parser.add_argument("--port", type=_port, default=8765)
     parser.add_argument("--open", action="store_true", help="open the console in the default browser")
     args = parser.parse_args(argv)
     if args.host not in ("127.0.0.1", "localhost", "::1"):
@@ -659,9 +719,12 @@ def main(argv=None):
     removed = prune_stale_jobs()
     if removed:
         print(f"pruned {removed} stale console scratch director{'y' if removed == 1 else 'ies'}")
-    server = ThreadingHTTPServer((args.host, args.port), Handler)
+    server_class = type("_ConsoleServer", (ThreadingHTTPServer,),
+                        {"address_family": socket.AF_INET6 if ":" in args.host else socket.AF_INET})
+    server = server_class((args.host, args.port), Handler)
     server.daemon_threads = True
-    url = f"http://127.0.0.1:{args.port}/"
+    shown_host = f"[{args.host}]" if ":" in args.host else args.host
+    url = f"http://{shown_host}:{server.server_port}/"
     print(f"Repository Archaeologist judge console: {url}")
     print("Read-only presentation layer. Loopback only. Ctrl+C to stop.")
     if args.open:

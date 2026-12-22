@@ -40,9 +40,11 @@ def load_synthesis(path):
         raise SeriesError("cannot read synthesis: %s" % exc) from exc
     except ValueError as exc:
         raise SeriesError("synthesis is not valid JSON: %s" % exc) from exc
+    if not isinstance(data, dict):
+        raise SeriesError("synthesis must be a JSON object")
     if data.get("schema") != SYNTHESIS_SCHEMA:
         raise SeriesError("expected %s, got %r" % (SYNTHESIS_SCHEMA, data.get("schema")))
-    if not isinstance(data.get("branches"), list) or not data.get("baseline_head"):
+    if not isinstance(data.get("branches"), list) or not isinstance(data.get("baseline_head"), str) or not data.get("baseline_head"):
         raise SeriesError("synthesis lacks branches or baseline_head")
     return data
 
@@ -60,7 +62,7 @@ def _check(clone, check, timeout):
         return {"command": list(check), "rc": run.returncode, "ok": run.returncode == 0,
                 "stdout_tail": (run.stdout or "")[-600:],
                 "stderr_tail": (run.stderr or "")[-600:]}
-    except FileNotFoundError as exc:
+    except OSError as exc:
         return {"command": list(check), "rc": None, "ok": False,
                 "error": "validation command unavailable: %s" % exc}
     except subprocess.TimeoutExpired:
@@ -73,22 +75,35 @@ def _write_text(path, text):
     path.write_text(text, encoding="utf-8", newline="\n")
 
 
+def _write_bytes(path, payload):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(payload)
+
+
 def build_series(repo, synthesis, branches, output, *, branch="restoration/series",
                  check=None, timeout=120.0):
     """Try an ordered branch series in a disposable clone; return its manifest."""
     repo = Path(repo).resolve(strict=True)
-    output = Path(output).absolute()
+    output = ra._resolve_new_path(output)
     if output == repo or repo in output.parents or output in repo.parents:
         raise SeriesError("output must be separate from source")
     if output.exists():
         raise SeriesError("output already exists: %s" % output)
-    if not branch.startswith("restoration/"):
-        raise SeriesError("series branch must live under restoration/")
-    if not branches:
+    if not branch.startswith("restoration/") or not ra._valid_branch_name(branch):
+        raise SeriesError("series branch must live under restoration/ and be a valid ref name")
+    if not isinstance(branches, (list, tuple)) or not branches:
         raise SeriesError("at least one branch is required")
+    if any(not ra._valid_branch_name(name) for name in branches):
+        raise SeriesError("branch names in the series must be valid ref names")
     if len(set(branches)) != len(branches):
         raise SeriesError("branch names in the series must be unique")
-    rows = {row.get("branch"): row for row in synthesis.get("branches", [])}
+    rows = {}
+    for row in synthesis.get("branches", []):
+        if not isinstance(row, dict) or not isinstance(row.get("branch"), str):
+            raise SeriesError("synthesis contains a malformed branch row")
+        if row["branch"] in rows:
+            raise SeriesError("synthesis contains duplicate branch rows: %r" % row["branch"])
+        rows[row["branch"]] = row
     selected = []
     for name in branches:
         row = rows.get(name)
@@ -99,15 +114,21 @@ def build_series(repo, synthesis, branches, output, *, branch="restoration/serie
                 "branch %r is %r, not an independent restoration_candidate; "
                 "resolve its cluster before including it" % (name, row.get("disposition")))
         head = row.get("head")
-        if not isinstance(head, str) or len(head) != 40:
+        if not ra._is_full_head(head):
             raise SeriesError("branch %r lacks a full commit head" % name)
         selected.append((name, head))
 
     baseline = synthesis.get("baseline_head")
+    if not ra._is_full_head(baseline):
+        raise SeriesError("synthesis baseline_head is not a full commit head")
+    for label, oid in [("baseline_head", baseline)] + [("branch %r head" % n, h) for n, h in selected]:
+        exists = ra._git(repo, "cat-file", "-e", oid + "^{commit}", check=False)
+        if exists.returncode != 0:
+            raise SeriesError("%s is not an available commit in the source repository" % label)
     baseline_date = ra._git(repo, "show", "-s", "--format=%cI", baseline).stdout.decode().strip()
     before_digest, before_head = ra._fingerprint(repo)
-    output.mkdir(parents=True, exist_ok=False)
     stage = Path(tempfile.mkdtemp(prefix="patch-series-"))
+    staged = stage / "out"
     clone = stage / "clone"
     started = time.time()
     steps = []
@@ -161,56 +182,65 @@ def build_series(repo, synthesis, branches, output, *, branch="restoration/serie
                 continue
             patch = ra._git(clone, "format-patch", "-1", "--stdout", step_head).stdout
             patch_rel = "steps/%02d-%s.patch" % (index, _slug(name))
-            _write_text(Path(output) / patch_rel, patch.decode("utf-8", "replace"))
+            _write_bytes(staged / patch_rel, patch)
             base.update(status="verified" if check_result else "merged", commit=step_head,
                         check=check_result, patch=patch_rel)
             steps.append(base)
             validated_head = step_head
             validated.append(name)
         cumulative = ra._git(clone, "diff", "--binary", baseline, validated_head).stdout
-        _write_text(Path(output) / "series.patch", cumulative.decode("utf-8", "replace"))
-        _write_text(Path(output) / "series.mbox",
-                    ra._git(clone, "format-patch", "--stdout", baseline + ".." + validated_head).stdout.decode("utf-8", "replace"))
+        _write_bytes(staged / "series.patch", cumulative)
+        _write_bytes(staged / "series.mbox",
+                     ra._git(clone, "format-patch", "--stdout", baseline + ".." + validated_head).stdout)
         clean = not ra._decode(ra._git(clone, "status", "--porcelain").stdout).strip()
+        after_digest, after_head = ra._fingerprint(repo)
+        if after_digest != before_digest or after_head != before_head:
+            raise SeriesError("source repository changed during series validation")
+        summary = {}
+        for step in steps:
+            summary[step["status"]] = summary.get(step["status"], 0) + 1
+        manifest = {
+            "schema": SCHEMA,
+            "source_synthesis_schema": synthesis.get("schema"),
+            "baseline_head": baseline,
+            "baseline_branch": synthesis.get("baseline_branch"),
+            "series": {"branch": branch, "requested": list(branches),
+                       "validated": validated, "head": validated_head,
+                       "patch": "series.patch", "mbox": "series.mbox",
+                       "clean_working_tree": clean},
+            "steps": steps,
+            "halted": halted,
+            "series_ok": len(validated) == len(branches),
+            "summary": summary,
+            "invariants": {
+                "source_repository_mutated": False,
+                "source_fingerprint_before": before_digest,
+                "source_fingerprint_after": after_digest,
+                "source_head_before": before_head,
+                "source_head_after": after_head,
+                "trial_state": "disposable_clone_removed_after_validation",
+                "auto_merge_in_source": False,
+                "auto_delete_in_source": False,
+                "human_application_required": True,
+                "mutates_repository": False,
+            },
+            "seconds": round(time.time() - started, 2),
+        }
+        _write_text(staged / "manifest.json", json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+        _write_text(staged / "SERIES.md", render_markdown(manifest))
+        try:
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.mkdir(parents=False, exist_ok=False)
+        except FileExistsError as exc:
+            raise SeriesError("output already exists: %s" % output) from exc
+        try:
+            shutil.copytree(staged, output, dirs_exist_ok=True)
+        except BaseException:
+            shutil.rmtree(output, ignore_errors=True)
+            raise
+        return manifest
     finally:
         shutil.rmtree(stage, ignore_errors=True)
-
-    after_digest, after_head = ra._fingerprint(repo)
-    if after_digest != before_digest or after_head != before_head:
-        raise RuntimeError("source repository changed during series validation")
-    summary = {}
-    for step in steps:
-        summary[step["status"]] = summary.get(step["status"], 0) + 1
-    manifest = {
-        "schema": SCHEMA,
-        "source_synthesis_schema": synthesis.get("schema"),
-        "baseline_head": baseline,
-        "baseline_branch": synthesis.get("baseline_branch"),
-        "series": {"branch": branch, "requested": list(branches),
-                   "validated": validated, "head": validated_head,
-                   "patch": "series.patch", "mbox": "series.mbox",
-                   "clean_working_tree": clean},
-        "steps": steps,
-        "halted": halted,
-        "series_ok": len(validated) == len(branches),
-        "summary": summary,
-        "invariants": {
-            "source_repository_mutated": False,
-            "source_fingerprint_before": before_digest,
-            "source_fingerprint_after": after_digest,
-            "source_head_before": before_head,
-            "source_head_after": after_head,
-            "trial_state": "disposable_clone_removed_after_validation",
-            "auto_merge_in_source": False,
-            "auto_delete_in_source": False,
-            "human_application_required": True,
-            "mutates_repository": False,
-        },
-        "seconds": round(time.time() - started, 2),
-    }
-    _write_text(output / "manifest.json", json.dumps(manifest, indent=2, sort_keys=True) + "\n")
-    _write_text(output / "SERIES.md", render_markdown(manifest))
-    return manifest
 
 
 def render_markdown(manifest):
@@ -250,7 +280,7 @@ def main(argv=None):
     try:
         manifest = build_series(a.repo, load_synthesis(a.synthesis), a.branch, a.out,
                                 branch=a.series_branch, check=a.check, timeout=a.timeout)
-    except (SeriesError, ValueError) as exc:
+    except (SeriesError, ValueError, OSError, RuntimeError, subprocess.SubprocessError) as exc:
         print("error: %s" % exc, file=sys.stderr)
         return 2
     print(json.dumps({"schema": SCHEMA, "series_ok": manifest["series_ok"],

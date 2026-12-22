@@ -58,6 +58,15 @@ class CrossBranchSynthesisTests(unittest.TestCase):
         self.assertTrue(all(not step["requires_human_decision"] for step in order))
         self.assertFalse(result["constraints"]["mutates_repository"])
 
+    def test_census_deletions_reach_branch_record(self):
+        entry = branch("drop", [])
+        entry["missing_from_branch_tree"] = ["old.txt", "gone.txt"]
+        record = cbs._branch_record(entry)
+        self.assertEqual(record["deleted_paths"], ["gone.txt", "old.txt"])
+        self.assertEqual(record["changed_paths"], ["gone.txt", "old.txt"])
+        result = cbs.synthesize(census([entry]))
+        self.assertEqual(len(result["recovery_order"]), 1)
+
     def test_shared_path_with_divergent_content_is_a_human_choice(self):
         result = cbs.synthesize(census([
             branch("a", [change("shared.txt", "a" * 64)]),
