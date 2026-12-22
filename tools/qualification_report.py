@@ -178,6 +178,62 @@ def classify_restoration(raw, manifest_info):
     return "not_recorded", "not_recorded", RESTORATION_DETAILS["not_recorded"]
 
 
+def _manifest_patch_refs(manifest):
+    """Return the manifest's patch refs, or None when the manifest is malformed."""
+    patches = manifest.get("patches")
+    if patches is None:
+        patches = manifest.get("trial_patches")
+    if patches is None:
+        patches = []
+    if not isinstance(patches, list) or not all(isinstance(p, str) for p in patches):
+        return None
+    if patches:
+        return list(dict.fromkeys(patches))
+    refs = []
+    entries = manifest.get("entries")
+    if isinstance(entries, list):
+        for entry in entries:
+            if isinstance(entry, dict) and isinstance(entry.get("patch"), str):
+                refs.append(entry["patch"])
+    integration = manifest.get("integration")
+    if isinstance(integration, dict) and isinstance(integration.get("patch"), str):
+        refs.append(integration["patch"])
+    return list(dict.fromkeys(refs))
+
+
+def _manifest_patch_count(restore_dir):
+    """Return (manifest_present, patch_count) from a retained restoration dir.
+
+    A manifest that cannot be parsed, is not an object, or whose patch list does
+    not match the retained .patch files is intentionally inconclusive: callers
+    must report that as unverified rather than silently treating zero patches
+    as "nothing needed restoring".
+    """
+    manifest_path = os.path.join(restore_dir, "manifest.json")
+    if not os.path.isfile(manifest_path):
+        return False, None
+    try:
+        manifest = json.loads(open(manifest_path, encoding="utf-8").read())
+    except (OSError, ValueError):
+        return True, None
+    if not isinstance(manifest, dict):
+        return True, None
+    refs = _manifest_patch_refs(manifest)
+    if refs is None:
+        return True, None
+    patches_dir = os.path.join(restore_dir, "patches")
+    on_disk = (len([n for n in os.listdir(patches_dir) if n.endswith(".patch")])
+               if os.path.isdir(patches_dir) else 0)
+    if refs:
+        if len(refs) != on_disk:
+            return True, None
+        return True, len(refs)
+    if "patches" in manifest or "trial_patches" in manifest:
+        return True, 0
+    # Legacy manifests with no patch metadata: retain the old file-count fallback.
+    return True, on_disk
+
+
 def _inspect_restoration_artifacts(raw):
     """Read-only inspection of retained restoration artifacts, when available."""
     if "restoration_manifest_present" in raw:
@@ -189,10 +245,9 @@ def _inspect_restoration_artifacts(raw):
     if not isinstance(run_dir, str) or not run_dir:
         return info
     restore_dir = os.path.join(run_dir, "restore")
-    if os.path.isfile(os.path.join(restore_dir, "manifest.json")):
-        info["manifest_present"] = True
-        patches_dir = os.path.join(restore_dir, "patches")
-        info["patch_count"] = len([n for n in os.listdir(patches_dir) if n.endswith(".patch")]) if os.path.isdir(patches_dir) else 0
+    present, patch_count = _manifest_patch_count(restore_dir)
+    info["manifest_present"] = present
+    info["patch_count"] = patch_count
     return info
 
 

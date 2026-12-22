@@ -12,6 +12,7 @@ if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 
 import qualification_report as qr
+import run_local_corpus as rlc
 
 
 class QualificationReportTests(unittest.TestCase):
@@ -177,6 +178,122 @@ class QualificationReportTests(unittest.TestCase):
             code = qr.main(["--corpus", "local=" + os.path.join(root, "absent.jsonl"),
                             "--out-dir", os.path.join(root, "out")])
             self.assertEqual(code, 2)
+
+
+class RestorationManifestTests(unittest.TestCase):
+    """Restoration manifests must not masquerade as "no patches required"."""
+
+    def _restore(self, root, manifest, patch_names):
+        restore = os.path.join(root, "restore")
+        os.makedirs(os.path.join(restore, "patches"))
+        if manifest is not None:
+            if isinstance(manifest, (dict, list)):
+                manifest = json.dumps(manifest)
+            mode = "wb" if isinstance(manifest, bytes) else "w"
+            kwargs = {} if isinstance(manifest, bytes) else {"encoding": "utf-8"}
+            with open(os.path.join(restore, "manifest.json"), mode, **kwargs) as fh:
+                fh.write(manifest)
+        for name in patch_names:
+            with open(os.path.join(restore, "patches", name), "w", encoding="utf-8") as fh:
+                fh.write("diff --git a/x b/x\n")
+        return restore
+
+    def _raw(self, root):
+        return {
+            "path": "local-corpus://subject-0001", "branches": 3, "baseline": "main",
+            "success": True, "error": None, "run_dir": root, "seconds": 1.0,
+            "mutated": False, "restore_ok": True, "restore_error": None,
+            "restore_skipped": False, "fingerprint_unverified": False,
+            "exhibit_bytes": 10, "sig": "c" * 16,
+            "started": "2026-12-20T00:00:00Z",
+        }
+
+    def test_unreadable_manifest_is_unverified(self):
+        with tempfile.TemporaryDirectory() as root:
+            restore = self._restore(root, "{not json", [])
+            rec = qr.normalize_record("local", self._raw(root))
+            self.assertTrue(rec["restoration"]["manifest_present"])
+            self.assertIsNone(rec["restoration"]["patch_count"])
+            self.assertEqual(rec["restoration"]["class"], "restoration_artifacts_unverified")
+            present, count, error, manifest = rlc._restoration_manifest_stats(restore)
+            self.assertTrue(present)
+            self.assertIsNone(count)
+            self.assertIsNotNone(error)
+            self.assertIsNone(manifest)
+
+    def test_manifest_patch_list_mismatch_is_unverified(self):
+        with tempfile.TemporaryDirectory() as root:
+            restore = self._restore(root, {"patches": ["a.patch", "b.patch"]}, ["a.patch"])
+            rec = qr.normalize_record("local", self._raw(root))
+            self.assertIsNone(rec["restoration"]["patch_count"])
+            self.assertEqual(rec["restoration"]["class"], "restoration_artifacts_unverified")
+            present, count, error, manifest = rlc._restoration_manifest_stats(restore)
+            self.assertTrue(present)
+            self.assertIsNone(count)
+            self.assertIn("does not match", error)
+            self.assertEqual(manifest["patches"], ["a.patch", "b.patch"])
+
+    def test_non_object_manifest_is_unverified(self):
+        with tempfile.TemporaryDirectory() as root:
+            restore = self._restore(root, "[]", [])
+            rec = qr.normalize_record("local", self._raw(root))
+            self.assertTrue(rec["restoration"]["manifest_present"])
+            self.assertIsNone(rec["restoration"]["patch_count"])
+            self.assertEqual(rec["restoration"]["class"], "restoration_artifacts_unverified")
+
+    def test_non_list_patch_list_is_unverified(self):
+        with tempfile.TemporaryDirectory() as root:
+            restore = self._restore(root, {"patches": "a.patch,b.patch"}, [])
+            rec = qr.normalize_record("local", self._raw(root))
+            self.assertTrue(rec["restoration"]["manifest_present"])
+            self.assertIsNone(rec["restoration"]["patch_count"])
+            self.assertEqual(rec["restoration"]["class"], "restoration_artifacts_unverified")
+            present, count, error, manifest = rlc._restoration_manifest_stats(restore)
+            self.assertTrue(present)
+            self.assertIsNone(count)
+            self.assertIn("not an array of strings", error)
+
+    def test_zero_patch_manifest_is_archive_no_patch_required(self):
+        with tempfile.TemporaryDirectory() as root:
+            restore = self._restore(root, {"patches": []}, [])
+            rec = qr.normalize_record("local", self._raw(root))
+            self.assertEqual(rec["restoration"]["patch_count"], 0)
+            self.assertEqual(rec["restoration"]["class"], "archive_no_patch_required")
+            present, count, error, _ = rlc._restoration_manifest_stats(restore)
+            self.assertTrue(present)
+            self.assertEqual(count, 0)
+            self.assertIsNone(error)
+
+    def test_positive_patch_manifest_is_patch_series_produced(self):
+        with tempfile.TemporaryDirectory() as root:
+            restore = self._restore(root, {"patches": ["a.patch", "b.patch"]},
+                                    ["a.patch", "b.patch"])
+            rec = qr.normalize_record("local", self._raw(root))
+            self.assertEqual(rec["restoration"]["patch_count"], 2)
+            self.assertEqual(rec["restoration"]["class"], "patch_series_produced")
+            present, count, error, _ = rlc._restoration_manifest_stats(restore)
+            self.assertTrue(present)
+            self.assertEqual(count, 2)
+            self.assertIsNone(error)
+
+    def test_patch_refs_derived_from_entries_and_integration(self):
+        with tempfile.TemporaryDirectory() as root:
+            manifest = {
+                "entries": [
+                    {"branch": "a", "patch": "patches/a.patch"},
+                    {"branch": "b", "patch": "patches/b.patch"},
+                    {"branch": "c"},
+                ],
+                "integration": {"patch": "patches/integration.patch"},
+            }
+            restore = self._restore(root, manifest, ["a.patch", "b.patch", "integration.patch"])
+            rec = qr.normalize_record("local", self._raw(root))
+            self.assertEqual(rec["restoration"]["patch_count"], 3)
+            self.assertEqual(rec["restoration"]["class"], "patch_series_produced")
+            present, count, error, _ = rlc._restoration_manifest_stats(restore)
+            self.assertTrue(present)
+            self.assertEqual(count, 3)
+            self.assertIsNone(error)
 
 
 if __name__ == "__main__":

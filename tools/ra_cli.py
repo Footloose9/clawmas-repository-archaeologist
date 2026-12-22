@@ -394,7 +394,10 @@ def cmd_portfolio(a):
             row = raw_rows[index]
         rest = rec.get("restoration") or {}
         disposition = _classify_portfolio(rec)
-        patch_count = int(rest.get("patch_count") or row.get("restore_patches") or 0)
+        patch_count = rest.get("patch_count")
+        if patch_count is None:
+            patch_count = row.get("restore_patches")
+        patch_count = int(patch_count or 0)
         branches = int(rec.get("branches") or 0)
         ranked.append({
             "id": rid,

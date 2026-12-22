@@ -229,6 +229,71 @@ def _load_bundle(out):
     return report, receipt
 
 
+def _restoration_manifest_stats(restore_dir):
+    """Inspect a retained restoration manifest without trusting patch counts alone.
+
+    Returns (manifest_present, patch_count, error, manifest).  A missing manifest
+    is (False, None, None, None).  An unreadable/non-object manifest, or a patch
+    list that does not match the retained .patch files, is (True, None, error,
+    manifest) so the report classifies the outcome as unverified instead of
+    "no patches required".
+    """
+    mf = Path(restore_dir) / "manifest.json"
+    if not mf.is_file():
+        return False, None, None, None
+    try:
+        manifest = json.loads(mf.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return True, None, "%s: %s" % (type(exc).__name__, exc), None
+    if not isinstance(manifest, dict):
+        return True, None, "restoration manifest is not a JSON object", None
+    patches = _manifest_patch_refs(manifest)
+    if patches is None:
+        return True, None, "manifest patch list is not an array of strings", manifest
+    pdir = Path(restore_dir) / "patches"
+    on_disk = (len([n for n in os.listdir(pdir) if n.endswith(".patch")])
+               if pdir.is_dir() else 0)
+    if patches:
+        if len(patches) != on_disk:
+            return (True, None,
+                    "manifest lists %d patches but %d patch files are retained "
+                    "(manifest does not match retained patches)"
+                    % (len(patches), on_disk), manifest)
+        return True, len(patches), None, manifest
+    if "patches" in manifest or "trial_patches" in manifest:
+        return True, 0, None, manifest
+    # Legacy manifests with no patch metadata: retain the old file-count fallback.
+    return True, on_disk, None, manifest
+
+
+def _manifest_patch_refs(manifest):
+    """Return the manifest's patch refs, or None when the manifest is malformed.
+
+    Prefers an explicit ``patches``/``trial_patches`` array.  When that key is
+    absent or empty, derives the patch set from the per-entry and integration
+    patch paths, which is how the restoration manifest is actually written.
+    """
+    patches = manifest.get("patches")
+    if patches is None:
+        patches = manifest.get("trial_patches")
+    if patches is None:
+        patches = []
+    if not isinstance(patches, list) or not all(isinstance(p, str) for p in patches):
+        return None
+    if patches:
+        return list(dict.fromkeys(patches))
+    refs = []
+    entries = manifest.get("entries")
+    if isinstance(entries, list):
+        for entry in entries:
+            if isinstance(entry, dict) and isinstance(entry.get("patch"), str):
+                refs.append(entry["patch"])
+    integration = manifest.get("integration")
+    if isinstance(integration, dict) and isinstance(integration.get("patch"), str):
+        refs.append(integration["patch"])
+    return list(dict.fromkeys(refs))
+
+
 def run_one(item, workdir, timeout, restore_timeout, restore_min_branches=0):
     tail = re.sub(r"[^A-Za-z0-9._-]+", "_", item["path"])[-64:]
     slug = tail + "-" + item["sig"][:8] + "-" + hashlib.sha256(item["path"].encode()).hexdigest()[:8]
@@ -288,21 +353,22 @@ def run_one(item, workdir, timeout, restore_timeout, restore_min_branches=0):
                 rec["restore_ok"] = False
                 rec["restore_error"] = "restoration could not launch: %s: %s" % (type(exc).__name__, exc)
             rec["restore_seconds"] = round(time.time() - t1, 1)
-            mf = restore / "manifest.json"
-            rec["restoration_manifest_present"] = mf.is_file()
-            if mf.is_file():
-                try:
-                    manifest = json.loads(mf.read_text(encoding="utf-8"))
-                except (OSError, ValueError) as exc:
-                    rec["restore_manifest_error"] = "%s: %s" % (type(exc).__name__, exc)
-                    manifest = None
-                if isinstance(manifest, dict):
-                    patches = manifest.get("patches") or manifest.get("trial_patches") or []
-                    rec["restore_patches"] = len(patches) if isinstance(patches, list) else patches
-                pdir = restore / "patches"
-                rec["restoration_patch_count"] = (
-                    len([n for n in os.listdir(pdir) if n.endswith(".patch")])
-                    if pdir.is_dir() else 0)
+            present, patch_count, manifest_error, manifest = _restoration_manifest_stats(restore)
+            rec["restoration_manifest_present"] = present
+            rec["restoration_patch_count"] = patch_count
+            if manifest_error:
+                rec["restore_manifest_error"] = manifest_error
+            if manifest_error:
+                rec["restore_patches"] = None
+            elif isinstance(manifest, dict):
+                patches = manifest.get("patches")
+                if patches is None:
+                    patches = manifest.get("trial_patches")
+                if patches is None:
+                    patches = []
+                rec["restore_patches"] = (len(patches)
+                                         if isinstance(patches, list)
+                                         and all(isinstance(p, str) for p in patches) else None)
     except subprocess.TimeoutExpired:
         rec["success"] = False
         rec["error"] = "timeout after %ss" % round(time.time() - t0, 1)
