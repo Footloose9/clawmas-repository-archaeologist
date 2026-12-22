@@ -100,6 +100,10 @@ Two public repositories, cloned unmodified and analysed on a Windows workstation
 
 In both runs the source fingerprint was identical before and after. Every count above comes from the on-disk `restoration/manifest.json`, not from a summary written by hand.
 
+**Fresh-clone re-run (2026-12-22, clean install of 1.0.0).** `openclaw/mcporter` was cloned again from scratch; its `main` was `9c7d15d588eba9d87eb010b146053d7e9294fd17` with 19 local branches materialised from remote refs. `ra dossier` exited 0 in 61.4 s: 19 patch files (18 candidate patches plus an empty integration patch), 18 `candidate_for_human_choice` entries, 649,227 candidate bytes (largest 257,192 bytes), `source_mutated: false`, refs and HEAD identical before and after. `ra verify` exited 0 with `"verified": true`; `ra gate --dossier` exited 0 with `"passed": true`. The counts are lower than the earlier snapshot above because upstream `main` moved between runs. A fresh clone of `ai-openshell/openshell` at `84d1a4390999542bff8172ea05cfe0bbf7fe101a` was also analysed on 2026-12-22 (`ra analyze`, exit 0 in 896.6 s, 535 branches excluding baseline, 18,446 cross-branch equivalence groups, `evidence.valid: true`, refs unchanged); `analyze` is census-only and produced no patch files.
+
+Separately, four private repositories (names withheld) were audited read-only: 75 non-baseline branches, 74 `candidate_for_human_choice` and 1 `archive_no_restoration`, 0 merges or deletions, 0 source mutations. Only aggregate counts are published. Details and SHA-256 digests for the public re-run are in [docs/UPSTREAM_EVIDENCE.md](docs/UPSTREAM_EVIDENCE.md).
+
 ## Use it from OpenClaw
 
 The repository ships an OpenClaw skill in `skills/repository-archaeologist/`. It teaches an OpenClaw agent to run the engine with `exec`, read `manifest.json` and `RESTORATION.md` with `read`, and write an `OPERATOR_BRIEF.md` with `write` that quotes only numbers present in the dossier.
