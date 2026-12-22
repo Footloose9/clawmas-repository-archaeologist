@@ -1,6 +1,6 @@
 # Proposed public release inventory
 
-**Status:** historical pre-release inventory. The candidate was later released as `v1.0.0` (commit `8fa4ce0`); the file list below records the sanitised selection made before that release.
+**Status:** historical pre-release inventory. The candidate was later released as `v1.0.0`; the file list below records the sanitised selection made before that release.
 
 ## Source and history boundary
 

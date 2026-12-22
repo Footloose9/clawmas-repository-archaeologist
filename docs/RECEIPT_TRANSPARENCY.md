@@ -44,7 +44,7 @@ These known receipt states **do not disqualify** this submission. The submission
 - ✅ Policy enforcement witnessed: `/v1/models` HTTP 200 and `/api/tags` HTTP 403
 - ✅ Independent verification system (persistent receipts with digest binding)
 - ✅ Offline evidence exhibits (rendered HTML, tamper-evident)
-- ✅ Targeted adversarial/regression subset passage (52 tests, 0 failures in the historical R217 RC run; the current full suite is larger)
+- ✅ Targeted adversarial/regression subset passage (52 tests, 0 failures in the historical release-candidate run; the current full suite is larger)
 
 ## Transparency Principle
 
