@@ -99,10 +99,25 @@ if os.name == "nt":
     JOB_OBJECTS = True
 
 
+def _startupinfo():
+    # Popen mutates startupinfo (std handle fields) during CreateProcess, so a
+    # shared instance races when several threads spawn children at once.
+    if _STARTUPINFO is None:
+        return None
+    info = subprocess.STARTUPINFO()
+    info.dwFlags = _STARTUPINFO.dwFlags
+    info.wShowWindow = _STARTUPINFO.wShowWindow
+    return info
+
+
 def _kwargs(kwargs):
     if NO_WINDOW:
         kwargs.setdefault("creationflags", NO_WINDOW)
-        kwargs.setdefault("startupinfo", _STARTUPINFO)
+        kwargs.setdefault("startupinfo", _startupinfo())
+    if os.name == "nt":
+        # Without close_fds, concurrent children inherit each other's pipe
+        # handles and communicate() can wait forever for EOF.
+        kwargs.setdefault("close_fds", True)
     return kwargs
 
 
