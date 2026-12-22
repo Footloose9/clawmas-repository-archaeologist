@@ -1,5 +1,8 @@
+import contextlib
 import hashlib
+import io
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -188,6 +191,55 @@ class CiGateTests(unittest.TestCase):
     def test_missing_manifest_returns_two(self):
         (self.dossier / "manifest.json").unlink()
         self.assertEqual(ci_gate.main(["--dossier", str(self.dossier)]), 2)
+
+
+class GateAnalysisDigestTests(unittest.TestCase):
+    def test_manifest_only_tamper_is_caught_by_analysis_digest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "repo"
+            repo.mkdir()
+
+            def git(*args):
+                subprocess.run(["git", *args], cwd=repo, check=True,
+                               capture_output=True, text=True)
+
+            git("init", "-q", "-b", "main")
+            git("config", "user.name", "Test")
+            git("config", "user.email", "test@example.invalid")
+            (repo / "README.md").write_text("hello\n", encoding="utf-8")
+            git("add", "README.md")
+            git("commit", "-q", "-m", "base")
+
+            dossier = root / "dossier"
+            built = subprocess.run(
+                [sys.executable, str(ROOT / "tools/ra_cli.py"), "dossier",
+                 str(repo), "--out", str(dossier)],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(built.returncode, 0, built.stderr)
+
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(ci_gate.main(["--dossier", str(dossier)]), 0)
+
+            exhibit = dossier / "exhibit.html"
+            exhibit.write_bytes(exhibit.read_bytes() + b"tamper\n")
+            manifest_path = dossier / "manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            meta = manifest["files"]["exhibit.html"]
+            meta["sha256"] = sha(exhibit)
+            meta["bytes"] = exhibit.stat().st_size
+            manifest_path.write_text(
+                json.dumps(manifest, indent=2, sort_keys=True) + "\n",
+                encoding="utf-8",
+            )
+
+            with contextlib.redirect_stdout(io.StringIO()) as output:
+                rc = ci_gate.main(["--dossier", str(dossier)])
+            self.assertEqual(rc, 2)
+            result = json.loads(output.getvalue())
+            self.assertFalse(result["passed"])
+            self.assertIn("analysis exhibit digest", " ".join(result["problems"]))
 
 
 if __name__ == "__main__":
