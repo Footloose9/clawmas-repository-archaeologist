@@ -214,7 +214,8 @@ def _manifest_patch_count(restore_dir):
     if not os.path.isfile(manifest_path):
         return False, None
     try:
-        manifest = json.loads(open(manifest_path, encoding="utf-8").read())
+        with open(manifest_path, encoding="utf-8") as fh:
+            manifest = json.loads(fh.read())
     except (OSError, ValueError):
         return True, None
     if not isinstance(manifest, dict):
