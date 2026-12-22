@@ -110,6 +110,53 @@ class RaCliTests(unittest.TestCase):
                               "--branch", "one", "--out", "out"])
         self.assertEqual(rc, 2)
 
+    def test_merge_branch_halts_with_merge_head_and_returns_two(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            repo = root / "repo"
+            repo.mkdir()
+
+            def git(*args):
+                            return subprocess.run(["git", *args], cwd=repo, check=True,
+                                                  capture_output=True, text=True)
+
+            git("init", "-q", "-b", "main")
+            git("config", "user.name", "Test")
+            git("config", "user.email", "test@example.invalid")
+            (repo / "base.txt").write_text("base\n", encoding="utf-8")
+            git("add", "base.txt")
+            git("commit", "-q", "-m", "base")
+            baseline = git("rev-parse", "HEAD").stdout.strip()
+            git("checkout", "-q", "-b", "side")
+            (repo / "side.txt").write_text("side\n", encoding="utf-8")
+            git("add", "side.txt")
+            git("commit", "-q", "-m", "side")
+            git("checkout", "-q", "main")
+            (repo / "main.txt").write_text("main\n", encoding="utf-8")
+            git("add", "main.txt")
+            git("commit", "-q", "-m", "main")
+            git("merge", "--no-ff", "-q", "side", "-m", "merge side")
+            head = git("rev-parse", "HEAD").stdout.strip()
+            synthesis = root / "synthesis.json"
+            synthesis.write_text(json.dumps({
+                "schema": ra_cli.patch_series.SYNTHESIS_SCHEMA,
+                "baseline_branch": "main",
+                "baseline_head": baseline,
+                "branches": [{"branch": "merged", "head": head,
+                              "disposition": "restoration_candidate"}],
+            }, indent=2) + "\n", encoding="utf-8")
+            out = root / "out"
+            rc = ra_cli.main(["series", "--repo", str(repo),
+                              "--synthesis", str(synthesis),
+                              "--branch", "merged", "--out", str(out)])
+            self.assertEqual(rc, 2)
+            manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["halted"]["reason"], "merge_head")
+            self.assertEqual(manifest["series"]["validated"], [])
+            patch = out / "series.patch"
+            if patch.exists():
+                self.assertNotIn(b"side.txt", patch.read_bytes())
+
     def test_report_is_deterministic_from_corpora(self):
         inputs = []
         for label, name in (("local", "local_results.jsonl"),
