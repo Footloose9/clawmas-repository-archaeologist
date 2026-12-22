@@ -209,7 +209,8 @@ def synthesize(report):
                     "sha256": rec["paths_signed"].get(path),
                 })
             digests = {v["sha256"] for v in variants if v["state"] == "present"}
-            same_content = all(v["state"] == "present" for v in variants) and len(digests) == 1
+            same_content = (all(v["state"] == "present" for v in variants)
+                            and None not in digests and len(digests) == 1)
             shared_paths.append({"path": path, "branches": touching,
                                  "variants": variants, "same_content": bool(same_content)})
         digests = sorted({group["sha256"] for group in equivalence_groups
@@ -358,8 +359,12 @@ def load_report(path):
 def write_synthesis(report, out_path):
     text = json.dumps(report, indent=2, sort_keys=True) + "\n"
     out_path = Path(out_path)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(text, encoding="utf-8", newline="\n")
+    try:
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        with out_path.open("x", encoding="utf-8", newline="\n") as handle:
+            handle.write(text)
+    except OSError as exc:
+        raise SynthesisError("cannot write synthesis: %s" % exc) from exc
     return out_path
 
 
@@ -374,7 +379,11 @@ def main(argv=None):
         print("cross_branch_synthesis: %s" % exc, file=sys.stderr)
         return 2
     if args.out:
-        write_synthesis(result, args.out)
+        try:
+            write_synthesis(result, args.out)
+        except SynthesisError as exc:
+            print("cross_branch_synthesis: %s" % exc, file=sys.stderr)
+            return 2
     else:
         sys.stdout.write(json.dumps(result, indent=2, sort_keys=True) + "\n")
     return 0

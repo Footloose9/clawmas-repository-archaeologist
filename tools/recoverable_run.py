@@ -183,7 +183,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     try:
         result = (verify_bundle(args.repo, args.bundle, expected_baseline=args.baseline)
-                  if args.verify else run(args.repo, args.bundle, args.baseline))
+                  if args.verify else run(args.repo, args.bundle, args.baseline or "main"))
     except (OSError, ValueError) as exc:
         print("recoverable_run: %s" % exc, file=sys.stderr)
         raise SystemExit(1)

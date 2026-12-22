@@ -72,7 +72,7 @@ def repository_identity(repo):
 def engine_identity():
     directory = Path(__file__).resolve().parent
     return {name: hashlib.sha256((directory / name).read_bytes()).hexdigest()
-            for name in ("archaeologist.py", "archaeologist_v2.py",
+            for name in ("archaeologist.py", "archaeologist_v2.py", "winhide.py",
                          "execution_receipt.py", "report_output.py", "recoverable_run.py")}
 
 
@@ -122,6 +122,14 @@ def verify_persisted_receipt(repo, report_bytes, receipt):
         raise ValueError("Receipt must be a JSON object")
     if receipt.get("schema") != "clawmas.archaeologist.execution-receipt.v1":
         raise ValueError("Unsupported receipt schema")
+    # The local engine cannot attest native execution or external authority;
+    # a receipt claiming otherwise is inconsistent with how receipts are made.
+    if receipt.get("native_execution_verified") is not False:
+        raise ValueError("Receipt claims unattestable native execution")
+    if receipt.get("authority_attested") is not False:
+        raise ValueError("Receipt claims unattestable authority")
+    if receipt.get("native_execution") is not None and not isinstance(receipt.get("native_execution"), dict):
+        raise ValueError("Receipt native_execution is malformed")
     identity_before = repository_identity(repo)
     if receipt.get("repository_identity") != identity_before:
         raise ValueError("Repository identity or ancestry boundary mismatch")
@@ -173,6 +181,8 @@ def checkpoint_identity(report_bytes, expected_baseline, expected_head, *,
 
 def recovery_decision(*, provider_status, checkpoint_verified,
                       autonomous_tool_verified, attempts, retry_budget):
+    if type(checkpoint_verified) is not bool or type(autonomous_tool_verified) is not bool:
+        raise ValueError("Verification flags must be booleans")
     if type(attempts) is not int or type(retry_budget) is not int:
         raise ValueError("Attempt counts must be integers")
     if attempts < 0 or retry_budget < 0:

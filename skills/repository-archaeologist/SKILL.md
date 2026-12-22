@@ -23,7 +23,7 @@ Run:
 ra --version
 ```
 
-If the shell reports that `ra` is not found, use the checkout that contains this skill: run `python3 tools/ra_cli.py --version` (or `python tools\ra_cli.py --version` on Windows) from that checkout, and use that prefix in place of `ra` for every command below. If neither works, stop and tell the user the engine is not installed.
+If the shell reports that `ra` is not found, use the checkout that contains this skill: run `python3 tools/ra_cli.py --version` (or `python tools\ra_cli.py --version` on Windows) from the repository checkout root (the directory that directly contains `tools/ra_cli.py`; installing only the skill folder does not create a sibling `tools/` directory), and use that prefix in place of `ra` for every command below. If neither works, stop and tell the user the engine is not installed.
 
 ## 2. Confirm the target
 
@@ -67,7 +67,7 @@ Exit 0 with `"verified": true` means the bundle re-derived identically against t
 
 ## 6. Write the operator brief
 
-Create `<dossier-dir>/OPERATOR_BRIEF.md` with your file-write tool. It must contain:
+Create `<dossier-dir>.OPERATOR_BRIEF.md` (a sibling of the dossier, never inside it: the dossier is immutable once written and `ra gate` rejects any file not listed in its manifest) with your file-write tool. It must contain:
 
 1. **Repository** - path, baseline branch, HEAD commit from step 2.
 2. **Engine** - the `ra --version` string.

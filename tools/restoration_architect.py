@@ -16,6 +16,7 @@ content-equivalent duplicates are reported for human resolution.
 import argparse
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -271,7 +272,7 @@ def _trial_merge(sandbox, head, subject, body, commit_env, previous_head):
     commit = _git(sandbox, "commit", "--no-verify", "-m", subject, "-m", body, env=commit_env, check=False)
     if commit.returncode != 0:
         _abort_merge(sandbox, previous_head)
-        return "conflict", (_decode(commit.stdout) + _decode(commit.stderr)).strip()[-400:], []
+        return "commit_failed", (_decode(commit.stdout) + _decode(commit.stderr)).strip()[-400:], []
     return "merged", "", []
 
 
@@ -282,6 +283,11 @@ def build_restoration(repo, bundle_path, output, *, branch="restoration/integrat
     Returns the manifest dict.  Raises ValueError when the evidence does not
     verify or the request violates the read-only invariants.
     """
+    if (isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or
+            not math.isfinite(timeout) or timeout <= 0):
+        raise ValueError("timeout must be a positive finite number")
+    if check is not None and len(list(check)) == 0:
+        raise ValueError("validation command must not be empty")
     repo = Path(repo).resolve(strict=True)
     bundle_path = Path(os.path.normpath(str(Path(bundle_path).absolute())))
     output = _resolve_new_path(output)
@@ -393,6 +399,10 @@ def build_restoration(repo, bundle_path, output, *, branch="restoration/integrat
                     entry["reason"] = "trial_merge_conflict"
                     entry["conflict_paths"] = conflicts
                     entry["detail"] = detail
+                elif status != "merged":
+                    entry["disposition"] = "requires_human_merge_resolution"
+                    entry["reason"] = "trial_merge_commit_failed"
+                    entry["detail"] = detail
                 else:
                     new_head = _decode(_git(clone_dir, "rev-parse", "HEAD").stdout).strip()
                     entry["integration_commit"] = new_head
@@ -431,11 +441,11 @@ def build_restoration(repo, bundle_path, output, *, branch="restoration/integrat
         if check:
             try:
                 run = winhide.run(list(check), cwd=str(clone_dir), capture_output=True,
-                                     text=True, timeout=timeout)
+                                     timeout=timeout, env=_clean_git_env())
                 validation = {"command": list(check), "rc": run.returncode,
                               "ok": run.returncode == 0,
-                              "stdout_tail": (run.stdout or "")[-600:],
-                              "stderr_tail": (run.stderr or "")[-600:]}
+                              "stdout_tail": _decode(run.stdout or b"")[-600:],
+                              "stderr_tail": _decode(run.stderr or b"")[-600:]}
             except OSError as exc:
                 validation = {"command": list(check), "rc": None, "ok": False,
                               "error": f"validation command unavailable: {exc}"}
@@ -557,6 +567,9 @@ def main():
     p.add_argument("--check", nargs=argparse.REMAINDER, default=None, metavar="ARG",
                    help="Optional validation argv run in the restored clone; must be the last option")
     a = p.parse_args()
+    if a.check is not None and len(a.check) == 0:
+        print("restoration_architect: --check requires a command", file=sys.stderr)
+        raise SystemExit(2)
     try:
         manifest, validation_ok = build_restoration(
             a.repo, a.bundle, a.output, branch=a.branch, check=a.check, timeout=a.timeout)

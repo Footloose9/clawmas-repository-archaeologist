@@ -220,7 +220,7 @@ def _analyze_batched(repo, baseline, cat):
         return git(repo, "for-each-ref", "--format=%(objectname) %(refname)", "refs/heads")
     initial_refs = ref_snapshot()
     heads = {name.removeprefix("refs/heads/"): oid for oid, name in
-             (line.split(" ", 1) for line in initial_refs.decode().splitlines())}
+             (line.split(" ", 1) for line in initial_refs.decode("utf-8", "surrogateescape").splitlines())}
     branches = sorted(heads)
     digests = {}
     def cached_digest(oid):

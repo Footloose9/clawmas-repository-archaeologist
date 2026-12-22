@@ -18,7 +18,7 @@ Open a private GitHub security advisory on this repository, or email the maintai
 - **Git configuration is pinned** for every Git subprocess (`GIT_CONFIG_NOSYSTEM=1`, `GIT_ATTR_NOSYSTEM=1`, `GIT_TERMINAL_PROMPT=0`, `GIT_NO_REPLACE_OBJECTS=1`, `GIT_NO_LAZY_FETCH=1`, `GIT_OPTIONAL_LOCKS=0`, `core.autocrlf=false`, `core.fsmonitor=false`, `core.untrackedCache=false`); trial-merge helpers also isolate the global Git config and drop inherited `GIT_*` variables.
 - **Not a sandbox.** Git may still run repository-configured filters or hooks during checkout/diff, and the tool does not drop privileges. Do not analyse repositories you would not run `git` against yourself.
 - **Judge console is single-user.** It is intended for a local judge. It has no authentication because it binds to loopback only; do not expose it through a proxy or tunnel.
-- **No secrets.** The tool never needs credentials and must not be given any. Reports are written with redaction rules that omit absolute local paths and personal data from public artefacts.
+- **No secrets.** The tool never needs credentials and must not be given any. Qualification and corpus reports apply redaction rules that omit absolute local paths and personal data from public artefacts. Dossier output is not redacted in this way: `manifest.json` records the analysed repository's absolute root, so review a dossier before publishing it.
 
 ## Dependency surface
 

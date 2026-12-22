@@ -41,8 +41,8 @@ The exact reproducible control sequence used in R213:
 # 1. OpenClaw exec controlled entry into OpenShell sandbox
 # 2. Source-bound synthetic fixture loaded (read-only)
 # 3. Evidence generation completed within sandbox
-# 4. Metadata witness: GET /v1_models -> 200 observed
-# 5. Policy test: GET /api_tags -> 403 observed (enforcement active)
+# 4. Metadata witness: GET /v1/models -> 200 observed
+# 5. Policy test: GET /api/tags -> 403 observed (enforcement active)
 # 6. Independent verification: report and receipt generated
 # 7. Evidence transfer to offline staging (non-overwriting path)
 # 8. Final response: hashes and terminal state reported

@@ -134,7 +134,7 @@ Exit codes are stable: `0` success, `2` refused, failed closed, or verification/
 
 ## Guarantees, and what backs them
 
-- **Read-only by construction.** The engine opens the source repository only for `git` reads and fingerprints it (refs, HEAD, config, object store) before and after; `ra dossier` refuses to publish if the fingerprints differ. `manifest.json` records `invariants.source_repository_mutated: false`, and the dossier summary prints the same as `source_mutated: false`.
+- **Read-only by construction.** The engine opens the source repository only for `git` reads and fingerprints its Git refs and HEAD before and after (configuration files and unreferenced objects are outside this fingerprint); `ra dossier` refuses to publish if the fingerprints differ. `manifest.json` records `invariants.source_repository_mutated: false`, and the dossier summary prints the same as `source_mutated: false`.
 - **Tamper-evident.** Evidence files are digest-chained. Appending a single byte to a committed member makes verification fail with `Bundle member digest mismatch` and `sha256 mismatch: .../report.json`: `ra verify` exits `2`, `ra gate` exits `2` with `passed: false`, and the dossier build refuses to publish.
 - **Reproducible.** Verification re-runs the analysis from the live repository and compares digests, rather than trusting the stored output. `verification.re_derived_from_live_repository` is only `true` when that comparison passed.
 - **No side effects anywhere else.** Trial merges happen only inside a temporary clone that is removed afterwards. No network calls, no telemetry, no model in the engine.

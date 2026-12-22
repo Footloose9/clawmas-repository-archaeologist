@@ -12,6 +12,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import subprocess
 import sys
 import time
@@ -48,7 +49,7 @@ def _load(path):
 
 def _safe_member(dossier, rel):
     """Return the dossier path for a manifest key, or None if it could escape."""
-    if not isinstance(rel, str) or not rel or "\\" in rel or "\x00" in rel:
+    if not isinstance(rel, str) or not rel or "\\" in rel or "\x00" in rel or ":" in rel:
         return None
     candidate = Path(rel)
     if candidate.is_absolute() or candidate.drive:
@@ -58,9 +59,42 @@ def _safe_member(dossier, rel):
     current = dossier
     for part in candidate.parts:
         current = current / part
-        if current.is_symlink():
+        if current.is_symlink() or _is_reparse(current):
             return None
+    try:
+        if not Path(os.path.realpath(current)).is_relative_to(Path(os.path.realpath(dossier))):
+            return None
+    except (OSError, ValueError):
+        return None
     return current
+
+
+def _is_reparse(path):
+    """True for a Windows junction or other reparse point (not a plain symlink)."""
+    checker = getattr(path, "is_junction", None)
+    try:
+        return bool(checker()) if checker is not None else False
+    except OSError:
+        return True
+
+
+def _inventory(dossier):
+    """Return (files, links): every regular file and every link found under dossier."""
+    files, links, stack = set(), [], [dossier]
+    while stack:
+        folder = stack.pop()
+        with os.scandir(folder) as entries:
+            for entry in entries:
+                path = Path(entry.path)
+                rel = path.relative_to(dossier).as_posix()
+                if path.is_symlink() or _is_reparse(path):
+                    links.append(rel)
+                    continue
+                if entry.is_dir(follow_symlinks=False):
+                    stack.append(path)
+                else:
+                    files.add(rel)
+    return files, links
 
 
 def check_manifest(dossier, manifest):
@@ -78,17 +112,24 @@ def check_manifest(dossier, manifest):
                 not isinstance(meta.get("bytes"), int) or isinstance(meta.get("bytes"), bool)):
             problems.append("malformed manifest entry: %s" % rel)
             continue
-        if not path.is_file() or path.is_symlink():
+        if not path.is_file() or path.is_symlink() or _is_reparse(path):
             problems.append("missing or non-regular file: %s" % rel)
             continue
-        if _sha256(path) != meta["sha256"]:
-            problems.append("sha256 mismatch: %s" % rel)
-        elif path.stat().st_size != meta["bytes"]:
-            problems.append("size mismatch: %s" % rel)
-    actual = {p.relative_to(dossier).as_posix() for p in dossier.rglob("*")
-              if p.is_file() and not p.is_symlink()}
+        try:
+            if _sha256(path) != meta["sha256"]:
+                problems.append("sha256 mismatch: %s" % rel)
+            elif path.stat().st_size != meta["bytes"]:
+                problems.append("size mismatch: %s" % rel)
+        except OSError as exc:
+            problems.append("unreadable file: %s (%s)" % (rel, exc))
+    try:
+        actual, links = _inventory(dossier)
+    except OSError as exc:
+        return problems + ["cannot inventory dossier: %s" % exc]
     for rel in sorted(actual - set(recorded) - {"manifest.json"}):
         problems.append("unexpected file not in manifest: %s" % rel)
+    for rel in sorted(links):
+        problems.append("unsafe link or reparse point in dossier: %s" % rel)
     return problems
 
 
@@ -106,7 +147,10 @@ def check_invariants(manifest):
         problems.append("source_repository_mutated is not false")
     if inv.get("recommendation_only") is not True:
         problems.append("recommendation_only is not true")
-    if inv.get("fingerprint_before") != inv.get("fingerprint_after"):
+    before, after = inv.get("fingerprint_before"), inv.get("fingerprint_after")
+    if not isinstance(before, str) or not before or not isinstance(after, str) or not after:
+        problems.append("source fingerprint evidence is missing")
+    elif before != after:
         problems.append("source fingerprint changed between before and after")
     rest = manifest.get("restoration")
     if rest is None:
@@ -122,7 +166,7 @@ def check_invariants(manifest):
     elif not isinstance(analysis, dict):
         problems.append("analysis is not an object")
         analysis = {}
-    if not analysis.get("success"):
+    if analysis.get("success") is not True:
         problems.append("analysis was not successful")
     return problems
 
@@ -155,13 +199,17 @@ def evaluate(dossier, repo=None, baseline=None, timeout=900.0):
         problems.append("repository is not an object")
         recorded = {}
     recorded_repo = recorded.get("root")
-    if repo:
-        target = Path(repo).resolve()
-    elif isinstance(recorded_repo, str) and recorded_repo.strip():
-        target = Path(recorded_repo).resolve()
-    else:
-        target = None
-        problems.append("repository is not recorded")
+    target = None
+    try:
+        if repo:
+            target = Path(repo).resolve()
+        elif (isinstance(recorded_repo, str) and recorded_repo.strip()
+              and "\x00" not in recorded_repo):
+            target = Path(recorded_repo).resolve()
+        else:
+            problems.append("repository is not recorded")
+    except (OSError, ValueError) as exc:
+        problems.append("repository path is unusable: %s" % exc)
     recorded_base = recorded.get("baseline")
     if not isinstance(recorded_base, str) or not recorded_base.strip():
         recorded_base = "main"

@@ -26,7 +26,7 @@ import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urlparse, urlsplit
 
 TOOLS = Path(__file__).resolve().parent
 CANDIDATE = TOOLS.parent
@@ -313,9 +313,28 @@ def _stage(out):
 
 def bundle_payload(job):
     out = job.dir / "out"
-    stage = _stage(out)
-    if stage is None:
+    # A bundle is only ready once the atomic commit marker and every member exist;
+    # a run killed midway must not turn GET /api/report into a traceback.
+    marker = out / "evidence.commit"
+    if not marker.is_file():
         return {"ready": False}
+    try:
+        metadata = json.loads(marker.read_bytes())
+        stage_name = metadata.get("stage") if isinstance(metadata, dict) else None
+        if (not isinstance(stage_name, str) or not stage_name.startswith(".archaeology-bundle-")
+                or "/" in stage_name or "\\" in stage_name):
+            return {"ready": False}
+        stage = out / stage_name
+        if not all((stage / name).is_file() for name in ("report.json", "receipt.json", "commit.json")):
+            return {"ready": False}
+        if (stage / "commit.json").read_bytes() != marker.read_bytes():
+            return {"ready": False}
+        return _bundle_payload(job, out, stage)
+    except (OSError, ValueError, TypeError):
+        return {"ready": False}
+
+
+def _bundle_payload(job, out, stage):
     report_bytes = (stage / "report.json").read_bytes()
     payload = {
         "ready": True,
@@ -391,19 +410,27 @@ def _run_forge(job):
     work = Path(tempfile.mkdtemp(prefix="judge-forge-"))
     t0 = time.time()
     try:
-        r = winhide.run(
-            [sys.executable, "-c", FORGE_SCRIPT, str(TOOLS), str(job.repo_path()), str(out), str(work)],
-            capture_output=True, text=True, timeout=120, env=_child_env(),
-        )
+        try:
+            r = winhide.run(
+                [sys.executable, "-c", FORGE_SCRIPT, str(TOOLS), str(job.repo_path()), str(out), str(work)],
+                capture_output=True, text=True, timeout=(600 if job.local else 240), env=_child_env(),
+            )
+        except subprocess.TimeoutExpired:
+            return {"ok": False, "error": "forge timed out"}
         if r.returncode != 0:
             return {"ok": False, "error": (r.stderr or r.stdout)[-500:]}
-        result = json.loads(r.stdout.strip().splitlines()[-1])
+        lines = (r.stdout or "").strip().splitlines()
+        result = json.loads(lines[-1]) if lines else {}
+        if not isinstance(result, dict):
+            return {"ok": False, "error": "forge produced an unexpected result"}
         if not result.get("flipped"):
             verdict = "INCONCLUSIVE"
         else:
             verdict = "REJECTED" if not result.get("rederived_ok") else "ACCEPTED"
         result.update({"ok": True, "seconds": round(time.time() - t0, 2), "verdict": verdict})
         return result
+    except (ValueError, IndexError, KeyError):
+        return {"ok": False, "error": "forge produced unreadable output"}
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -461,8 +488,31 @@ def _run_verify(job):
         return {"ok": False, "rc": None, "stdout": "", "stderr": "verification timed out", "seconds": round(time.time() - t0, 2)}
 
 
+LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
+
+
+def _authority_ok(authority, server_port):
+    """Accept Host/Origin authorities for this loopback port, with or without a
+    default port (browsers omit :80), rejecting anything else."""
+    raw = (authority or "").strip().lower()
+    if not raw or "/" in raw or "@" in raw or "?" in raw or "#" in raw:
+        return False
+    try:
+        parts = urlsplit("//" + raw)
+        hostname = parts.hostname
+        port = parts.port
+    except ValueError:
+        return False
+    if hostname not in LOOPBACK_HOSTS:
+        return False
+    if port is None:
+        return server_port == 80
+    return port == server_port
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "JudgeConsole/1.0"
+    timeout = 15  # seconds a stalled client may hold a worker thread
 
     def log_message(self, fmt, *args):
         pass
@@ -489,16 +539,14 @@ class Handler(BaseHTTPRequestHandler):
         self._send(status, json.dumps(obj).encode("utf-8"))
 
     def _host_ok(self):
-        host = (self.headers.get("Host") or "").strip().lower()
-        port = self.server.server_port
-        return host in (f"127.0.0.1:{port}", f"localhost:{port}", f"[::1]:{port}")
+        return _authority_ok(self.headers.get("Host"), self.server.server_port)
 
     def _origin_ok(self):
-        port = self.server.server_port
-        allowed = (f"http://127.0.0.1:{port}", f"http://localhost:{port}", f"http://[::1]:{port}")
         origin = (self.headers.get("Origin") or "").strip().lower()
-        if origin and origin not in allowed:
-            return False
+        if origin:
+            parts = urlsplit(origin)
+            if parts.scheme != "http" or not _authority_ok(parts.netloc, self.server.server_port):
+                return False
         site = (self.headers.get("Sec-Fetch-Site") or "").strip().lower()
         return site in ("", "same-origin", "none")
 
@@ -545,7 +593,10 @@ class Handler(BaseHTTPRequestHandler):
             job = self._job(qs)
             if not job:
                 return self._json({"ready": False}, 404)
-            return self._json(bundle_payload(job))
+            try:
+                return self._json(bundle_payload(job))
+            except (OSError, ValueError) as exc:
+                return self._json({"ready": False, "error": str(exc)}, 409)
         if path == "/api/patch":
             job = self._job(qs)
             if not job:
@@ -576,6 +627,9 @@ class Handler(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         try:
             body = self._body()
+        except (socket.timeout, TimeoutError):
+            self.close_connection = True
+            return self._json({"ok": False, "error": "request body timed out"}, 408)
         except ValueError as exc:
             self.close_connection = True
             return self._json({"ok": False, "error": str(exc)}, 400)
@@ -696,6 +750,17 @@ def prune_stale_jobs(max_age_seconds=24 * 3600):
     return removed
 
 
+class _ConsoleServer(ThreadingHTTPServer):
+    """Loopback server that refuses to share its port with a second listener."""
+    allow_reuse_address = False
+    allow_reuse_port = False
+
+    def server_bind(self):
+        if os.name == "nt" and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 def _port(value):
     try:
         port = int(value)
@@ -719,9 +784,12 @@ def main(argv=None):
     removed = prune_stale_jobs()
     if removed:
         print(f"pruned {removed} stale console scratch director{'y' if removed == 1 else 'ies'}")
-    server_class = type("_ConsoleServer", (ThreadingHTTPServer,),
+    server_class = type("_ConsoleServer", (_ConsoleServer,),
                         {"address_family": socket.AF_INET6 if ":" in args.host else socket.AF_INET})
-    server = server_class((args.host, args.port), Handler)
+    try:
+        server = server_class((args.host, args.port), Handler)
+    except OSError as exc:
+        raise SystemExit(f"cannot bind {args.host}:{args.port}: {exc}")
     server.daemon_threads = True
     shown_host = f"[{args.host}]" if ":" in args.host else args.host
     url = f"http://{shown_host}:{server.server_port}/"

@@ -14,6 +14,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from generate_judge_ground_truth import create as create_fixture
 from recoverable_run import run as record_bundle, committed_bundle_path
 from restoration_architect import build_restoration, _candidate_diff, _classify

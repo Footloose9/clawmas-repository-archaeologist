@@ -90,10 +90,18 @@ def _git(repo, *args):
     return proc.stdout
 
 
+def _symbolic_head(repo):
+    try:
+        return _git(repo, "symbolic-ref", "-q", "HEAD").strip()
+    except CliError:
+        return ""
+
+
 def _fingerprint(repo):
     return {
         "head": _git(repo, "rev-parse", "--verify", "HEAD").strip(),
-        "symbolic_head": _git(repo, "symbolic-ref", "-q", "HEAD").strip(),
+        # A detached HEAD is a valid state to analyse, so an absent symbolic ref is recorded as "".
+        "symbolic_head": _symbolic_head(repo),
         "refs": _git(repo, "show-ref").strip(),
     }
 
@@ -441,6 +449,17 @@ def cmd_synthesize(a):
     except cross_branch_synthesis.SynthesisError as exc:
         raise CliError(str(exc)) from exc
     if a.out:
+        target = Path(a.out).resolve()
+        source = Path(a.report)
+        if source.is_dir():
+            found = sorted(source.resolve().rglob("report.json"))
+            source = found[0] if len(found) == 1 else source
+        else:
+            source = source.resolve()
+        if target == source:
+            raise CliError("output must differ from the input report: %s" % target)
+        if target.exists():
+            raise CliError("output already exists; refusing to overwrite: %s" % target)
         cross_branch_synthesis.write_synthesis(result, a.out)
     print(json.dumps({
         "schema": result["schema"],

@@ -2,7 +2,7 @@
 
 **Status:** qualification record for the R213 rehearsal, retained for traceability. No footage, DEV post, or survey response is shipped in this repository.
 
-**Current totals (2026-12-22):** 170 tests. The R213 table below is historical; for current full-suite timings see the README.
+**Current totals (2026-12-22):** 171 tests. The R213 table below is historical; for current full-suite timings see the README.
 
 ## Public synthetic demonstration
 

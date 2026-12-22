@@ -1,5 +1,6 @@
 """Coordinate the existing archaeology tools without shell interpolation."""
 import argparse
+import math
 import hashlib
 import json
 from pathlib import Path
@@ -21,7 +22,7 @@ def _positive_timeout(value):
         timeout = float(value)
     except ValueError as exc:
         raise argparse.ArgumentTypeError("timeout must be a positive number") from exc
-    if timeout <= 0:
+    if not math.isfinite(timeout) or timeout <= 0:
         raise argparse.ArgumentTypeError("timeout must be a positive number")
     return timeout
 

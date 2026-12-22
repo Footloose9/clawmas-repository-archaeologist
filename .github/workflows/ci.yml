@@ -28,5 +28,13 @@ jobs:
         run: python tools/generate_fixture.py --repo "$RUNNER_TEMP/archaeology-challenge"
       - name: Produce evidence census
         run: python tools/archaeologist.py --repo "$RUNNER_TEMP/archaeology-challenge" --baseline main --out "$RUNNER_TEMP/archaeology-report.json"
-      - name: Validate output structure
-        run: python -m json.tool "$RUNNER_TEMP/archaeology-report.json" > /dev/null
+      - name: Validate output JSON and required keys
+        run: |
+          python - "$RUNNER_TEMP/archaeology-report.json" <<'PY'
+          import json, sys
+          with open(sys.argv[1], encoding="utf-8") as handle:
+              report = json.load(handle)
+          assert isinstance(report, dict), "report is not an object"
+          assert report.get("schema"), "missing schema"
+          assert isinstance(report.get("branches"), list), "missing branches"
+          PY

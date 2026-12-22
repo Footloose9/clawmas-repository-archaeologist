@@ -41,10 +41,10 @@ These known receipt states **do not disqualify** this submission. The submission
 
 - ✅ Read-only Git archaeology workflow (no automatic merges, deletes, prunes, resets, or rewrites)
 - ✅ Source-bound synthetic fixtures (no real credentials or private data)
-- ✅ Policy enforcement witnessed: `/v1_models` HTTP 200 and `/api/tags` HTTP 403
+- ✅ Policy enforcement witnessed: `/v1/models` HTTP 200 and `/api/tags` HTTP 403
 - ✅ Independent verification system (persistent receipts with digest binding)
 - ✅ Offline evidence exhibits (rendered HTML, tamper-evident)
-- ✅ Full adversarial test suite passage (52 tests, 0 failures in R217 RC)
+- ✅ Targeted adversarial/regression subset passage (52 tests, 0 failures in the historical R217 RC run; the current full suite is larger)
 
 ## Transparency Principle
 

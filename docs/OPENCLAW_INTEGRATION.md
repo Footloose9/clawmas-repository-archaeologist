@@ -46,7 +46,7 @@ openclaw agent --agent main --model openai/gpt-5.6-luna --session-id r230-skill-
 
 ## Recorded live run
 
-Captured on 2026-12-20 against a synthetic ten-branch repository (two unique features, one same-path conflict, one trial-merge conflict, two parallel alternatives, five branches needing no restoration):
+Captured on 2026-12-20 against a synthetic ten-branch repository (two unique features, one same-path conflict, one trial-merge conflict, two parallel alternatives, four branches needing no restoration):
 
 | Field | Value |
 |---|---|

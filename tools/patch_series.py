@@ -14,6 +14,7 @@ source, and auto-merge/auto-delete flags remain false.
 import argparse
 import hashlib
 import json
+import math
 import shutil
 import subprocess
 import sys
@@ -53,15 +54,31 @@ def _slug(name):
     return ra._slug(name)
 
 
+def _unique(prefix, used):
+    candidate = prefix
+    counter = 2
+    while candidate in used:
+        candidate = "%s-%d" % (prefix, counter)
+        counter += 1
+    used.add(candidate)
+    return candidate
+
+
+def _clean_clone(clone):
+    """Return the disposable clone to a pristine tree, removing check side effects."""
+    ra._git(clone, "reset", "--hard", "--quiet", check=False)
+    ra._git(clone, "clean", "-fdq", check=False)
+
+
 def _check(clone, check, timeout):
     if not check:
         return None
     try:
-        run = winhide.run(list(check), cwd=str(clone), capture_output=True, text=True,
-                          timeout=timeout)
+        run = winhide.run(list(check), cwd=str(clone), capture_output=True,
+                          timeout=timeout, env=ra._clean_git_env())
         return {"command": list(check), "rc": run.returncode, "ok": run.returncode == 0,
-                "stdout_tail": (run.stdout or "")[-600:],
-                "stderr_tail": (run.stderr or "")[-600:]}
+                "stdout_tail": ra._decode(run.stdout or b"")[-600:],
+                "stderr_tail": ra._decode(run.stderr or b"")[-600:]}
     except OSError as exc:
         return {"command": list(check), "rc": None, "ok": False,
                 "error": "validation command unavailable: %s" % exc}
@@ -91,6 +108,11 @@ def build_series(repo, synthesis, branches, output, *, branch="restoration/serie
         raise SeriesError("output already exists: %s" % output)
     if not branch.startswith("restoration/") or not ra._valid_branch_name(branch):
         raise SeriesError("series branch must live under restoration/ and be a valid ref name")
+    if (isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or
+            not math.isfinite(timeout) or timeout <= 0):
+        raise SeriesError("timeout must be a positive finite number")
+    if (isinstance(check, (list, tuple)) and len(check) == 0) or check == "":
+        raise SeriesError("validation command must not be empty")
     if not isinstance(branches, (list, tuple)) or not branches:
         raise SeriesError("at least one branch is required")
     if any(not ra._valid_branch_name(name) for name in branches):
@@ -132,6 +154,7 @@ def build_series(repo, synthesis, branches, output, *, branch="restoration/serie
     clone = stage / "clone"
     started = time.time()
     steps = []
+    used_patch_names = {"series.patch", "series.mbox"}
     validated_head = baseline
     validated = []
     halted = None
@@ -158,7 +181,7 @@ def build_series(repo, synthesis, branches, output, *, branch="restoration/serie
             detail = (ra._decode(merge.stdout) + ra._decode(merge.stderr)).strip()[-600:]
             if merge.returncode != 0 or conflicts:
                 ra._git(clone, "merge", "--abort", check=False)
-                ra._git(clone, "reset", "--hard", "--quiet", validated_head, check=False)
+                _clean_clone(clone)
                 base.update(status="conflict", conflicts=conflicts, detail=detail)
                 halted = {"step": index, "branch": name, "reason": "conflict"}
                 steps.append(base)
@@ -167,21 +190,31 @@ def build_series(repo, synthesis, branches, output, *, branch="restoration/serie
                              "-m", "Validated in a disposable clone; source untouched.",
                              env=commit_env, check=False)
             if commit.returncode != 0:
-                ra._git(clone, "reset", "--hard", "--quiet", validated_head, check=False)
-                base.update(status="conflict", detail=(ra._decode(commit.stderr)).strip()[-600:])
+                _clean_clone(clone)
+                base.update(status="commit_failed",
+                            detail=(ra._decode(commit.stderr)).strip()[-600:])
                 halted = {"step": index, "branch": name, "reason": "commit_failed"}
                 steps.append(base)
                 continue
             step_head = ra._decode(ra._git(clone, "rev-parse", "HEAD").stdout).strip()
             check_result = _check(clone, check, timeout)
             if check_result is not None and not check_result["ok"]:
-                ra._git(clone, "reset", "--hard", "--quiet", validated_head, check=False)
+                _clean_clone(clone)
                 base.update(status="check_failed", commit=step_head, check=check_result)
                 halted = {"step": index, "branch": name, "reason": "check_failed"}
                 steps.append(base)
                 continue
-            patch = ra._git(clone, "format-patch", "-1", "--stdout", step_head).stdout
-            patch_rel = "steps/%02d-%s.patch" % (index, _slug(name))
+            if check_result is not None:
+                # A check may create or modify files; discard those side effects so
+                # the next step starts from exactly the committed validated state.
+                _clean_clone(clone)
+                if ra._decode(ra._git(clone, "rev-parse", "HEAD").stdout).strip() != step_head:
+                    raise SeriesError("disposable clone changed unexpectedly after validation")
+            # Diff the whole step, not just the merge commit: format-patch -1 on a
+            # --no-ff merge emits only the branch tip and would silently drop commits.
+            patch = ra._git(clone, "diff", "--binary", "--no-ext-diff", "--no-textconv",
+                            validated_head, step_head).stdout
+            patch_rel = _unique("steps/%02d-%s.patch" % (index, _slug(name)), used_patch_names)
             _write_bytes(staged / patch_rel, patch)
             base.update(status="verified" if check_result else "merged", commit=step_head,
                         check=check_result, patch=patch_rel)
@@ -277,6 +310,9 @@ def main(argv=None):
     p.add_argument("--timeout", type=float, default=120.0)
     p.add_argument("--check", nargs=argparse.REMAINDER, default=None, metavar="ARG")
     a = p.parse_args(argv)
+    if a.check is not None and len(a.check) == 0:
+        print("error: --check requires a command", file=sys.stderr)
+        return 2
     try:
         manifest = build_series(a.repo, load_synthesis(a.synthesis), a.branch, a.out,
                                 branch=a.series_branch, check=a.check, timeout=a.timeout)
