@@ -41,7 +41,7 @@
       "candidate_patches": 90,
       "exhibit_bytes": 1547483,
       "fingerprint_unverified": 1,
-      "input_sha256": "386400d846cfc9857134f4ea3bf8dd18f0c0f0e03733bebc6884a769c532d683",
+      "input_sha256": "c1cf490227d6f892e714c0a55dd41d5a235896127b4e1bfdacb9fcc93998e0d4",
       "multi_branch_repositories": 10,
       "patch_series_produced": 9,
       "repositories": 12,
@@ -55,7 +55,7 @@
       "candidate_patches": 325,
       "exhibit_bytes": 5627509,
       "fingerprint_unverified": 0,
-      "input_sha256": "434ae62cc8c389651f97e8c46fd586a7e72f2b2e028178b5354f12903d29cf21",
+      "input_sha256": "b15483a97ae90eb9f63db8b382ec9407cbaf53928f039d53166bd4ca7d460d05",
       "multi_branch_repositories": 88,
       "patch_series_produced": 85,
       "repositories": 337,
@@ -90,13 +90,13 @@
   "inputs": [
     {
       "filename": "local_results.jsonl",
-      "input_sha256": "434ae62cc8c389651f97e8c46fd586a7e72f2b2e028178b5354f12903d29cf21",
+      "input_sha256": "b15483a97ae90eb9f63db8b382ec9407cbaf53928f039d53166bd4ca7d460d05",
       "label": "local",
       "rows": 337
     },
     {
       "filename": "github_clone_results.jsonl",
-      "input_sha256": "386400d846cfc9857134f4ea3bf8dd18f0c0f0e03733bebc6884a769c532d683",
+      "input_sha256": "c1cf490227d6f892e714c0a55dd41d5a235896127b4e1bfdacb9fcc93998e0d4",
       "label": "github_clone",
       "rows": 12
     }

@@ -20,4 +20,4 @@ against the user's repositories and runs child Git processes hidden on Windows.
 
 ## Evidence refresh
 
-Regenerating the qualification report from `docs/validation/local_results.jsonl` and `docs/validation/github_clone_results.jsonl` on 2026-12-20 reproduced `QUALIFICATION_REPORT.md` and all four files under `docs/validation/` byte-for-byte (349 repositories, 336 succeeded, 13 failed closed, 8 case studies).
+Regenerating the qualification report on 2026-12-20 reproduced `QUALIFICATION_REPORT.md` and all four files under `docs/validation/` byte-for-byte (349 repositories, 336 succeeded, 13 failed closed, 8 case studies). After the 2026-12-22 publication sanitization of the two input JSONLs, regeneration again reproduces all 349 generated records and 8 case studies byte-for-byte and the same aggregate counts; only the input SHA-256 lines in `QUALIFICATION_REPORT.md` and `qualification_summary.json` change, because the inputs are now their pseudonymized publication forms.

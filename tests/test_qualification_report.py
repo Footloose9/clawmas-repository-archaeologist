@@ -99,6 +99,48 @@ class QualificationReportTests(unittest.TestCase):
                 b = open(os.path.join(out_b, name), "rb").read()
                 self.assertEqual(a, b, name)
 
+    def test_recorded_classification_survives_publication_without_run_artifacts(self):
+        with tempfile.TemporaryDirectory() as root:
+            results = os.path.join(root, "results.jsonl")
+            rows = [
+                {"path": "local-corpus://subject-0001", "branches": 4, "baseline": "main",
+                 "success": True, "error": None, "run_dir": "runs/local/subject-0001",
+                 "seconds": 2.0, "mutated": False, "restore_ok": True, "restore_error": None,
+                 "restore_skipped": False, "fingerprint_unverified": False, "exhibit_bytes": 100,
+                 "restoration_manifest_present": True, "restoration_patch_count": 2,
+                 "restoration_status": "succeeded", "restoration_class": "patch_series_produced",
+                 "sig": "d" * 16, "started": "2026-12-20T00:00:00Z"},
+                {"path": "local-corpus://subject-0002", "branches": 814, "baseline": "main",
+                 "success": False, "error": "withheld: detailed log is not published",
+                 "run_dir": "runs/local/subject-0002", "seconds": 240.0, "mutated": False,
+                 "restore_ok": False, "restore_error": None, "restore_skipped": False,
+                 "fingerprint_unverified": False, "failure_class": "analysis_timeout",
+                 "restoration_manifest_present": False, "restoration_patch_count": None,
+                 "restoration_status": "not_attempted", "restoration_class": "not_attempted",
+                 "sig": "e" * 16, "started": "2026-12-20T00:00:00Z"},
+                {"path": "local-corpus://subject-0003", "branches": 5, "baseline": "main",
+                 "success": True, "error": None, "run_dir": "runs/local/subject-0003",
+                 "seconds": 3.0, "mutated": False, "restore_ok": False,
+                 "restore_error": "withheld: detailed log is not published",
+                 "restore_skipped": False, "fingerprint_unverified": False, "exhibit_bytes": 90,
+                 "restoration_manifest_present": False, "restoration_patch_count": None,
+                 "restoration_status": "failed", "restoration_class": "sandbox_clone_failed",
+                 "sig": "f" * 16, "started": "2026-12-20T00:00:00Z"},
+            ]
+            with open(results, "w", encoding="utf-8", newline="\n") as fh:
+                for row in rows:
+                    fh.write(json.dumps(row, sort_keys=True) + "\n")
+            out = os.path.join(root, "out")
+            summary, _cases, _ = qr.generate(["local=" + results], out)
+            self.assertEqual(summary["totals"]["candidate_patches"], 2)
+            self.assertEqual(summary["totals"]["restoration_patch_series"], 1)
+            self.assertEqual(summary["totals"]["restoration_failed_closed"], 1)
+            taxonomy = {row["class"]: row["count"] for row in summary["failure_taxonomy"]}
+            self.assertEqual(taxonomy.get("analysis_timeout"), 1)
+            body = open(os.path.join(out, "validation", "local_records.jsonl"), encoding="utf-8").read()
+            self.assertNotIn("C:\\Users", body)
+            self.assertNotIn("withheld", body)
+
     def test_invalid_input_returns_exit_code_two(self):
         with tempfile.TemporaryDirectory() as root:
             code = qr.main(["--corpus", "local=" + os.path.join(root, "absent.jsonl"),

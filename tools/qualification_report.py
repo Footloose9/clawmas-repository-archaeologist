@@ -144,6 +144,11 @@ def classify_analysis_failure(raw):
 
 def classify_restoration(raw, manifest_info):
     """Return (status, class, detail) for the restoration stage."""
+    recorded_status = raw.get("restoration_status")
+    recorded_class = raw.get("restoration_class")
+    if (isinstance(recorded_status, str) and isinstance(recorded_class, str)
+            and recorded_class in RESTORATION_DETAILS):
+        return recorded_status, recorded_class, RESTORATION_DETAILS[recorded_class]
     if raw.get("success") is False:
         return "not_attempted", "not_attempted", RESTORATION_DETAILS["not_attempted"]
     if raw.get("restore_skipped"):
@@ -168,6 +173,10 @@ def classify_restoration(raw, manifest_info):
 
 def _inspect_restoration_artifacts(raw):
     """Read-only inspection of retained restoration artifacts, when available."""
+    if "restoration_manifest_present" in raw:
+        patch_count = raw.get("restoration_patch_count")
+        return {"manifest_present": bool(raw.get("restoration_manifest_present")),
+                "patch_count": patch_count if isinstance(patch_count, int) else None}
     run_dir = raw.get("run_dir")
     info = {"manifest_present": False, "patch_count": None}
     if not isinstance(run_dir, str) or not run_dir:

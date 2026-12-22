@@ -59,8 +59,8 @@ Per corpus:
 | `local` | 337 | 325 | 12 | 631 | 325 | 5,627,509 | 85 | 3 | 0 |
 | `github_clone` | 12 | 11 | 1 | 346 | 90 | 1,547,483 | 9 | 1 | 0 |
 
-One `github_clone` run (`project-brain-control-plane`, 620 branches, timed out
-at 300 s) has `fingerprint_unverified: 1` because its `rev-parse HEAD`
+One `github_clone` run (620 branches, timed out at 300 s) has
+`fingerprint_unverified: 1` because its `rev-parse HEAD`
 fingerprint timed out on one side; its symbolic HEAD and full ref set were
 unchanged. The source mutation count is zero across both corpora.
 

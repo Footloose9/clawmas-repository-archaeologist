@@ -241,6 +241,7 @@ def run_one(item, workdir, timeout, restore_timeout, restore_min_branches=0):
     before, before_parts = fingerprint(item["path"])
     rec = {"path": item["path"], "sig": item["sig"], "baseline": item["baseline"],
            "branches": item["branches"], "copies": item["copies"], "run_dir": str(run_dir),
+           "restoration_manifest_present": False, "restoration_patch_count": None,
            "started": time.strftime("%Y-%m-%dT%H:%M:%S")}
     t0 = time.time()
     try:
@@ -279,10 +280,15 @@ def run_one(item, workdir, timeout, restore_timeout, restore_min_branches=0):
             rec["restore_seconds"] = round(time.time() - t1, 1)
             rec["restore_ok"] = ra.returncode == 0
             mf = restore / "manifest.json"
+            rec["restoration_manifest_present"] = mf.is_file()
             if mf.is_file():
                 manifest = json.loads(mf.read_text(encoding="utf-8"))
                 patches = manifest.get("patches") or manifest.get("trial_patches") or []
                 rec["restore_patches"] = len(patches) if isinstance(patches, list) else patches
+                pdir = restore / "patches"
+                rec["restoration_patch_count"] = (
+                    len([n for n in os.listdir(pdir) if n.endswith(".patch")])
+                    if pdir.is_dir() else 0)
             if ra.returncode != 0:
                 rec["restore_error"] = ((ra.stderr or ra.stdout) or "").strip()[-400:]
     except subprocess.TimeoutExpired:

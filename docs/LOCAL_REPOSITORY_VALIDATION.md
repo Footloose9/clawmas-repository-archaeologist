@@ -6,7 +6,7 @@ the proof run performed on 2026-12-20.
 
 Nothing here needs a GitHub account, the `gh` CLI, a remote, or any hosting API.
 Every subject was read by path from its own local refs. All tool output went to a
-private scratch directory (`~/AppData/Local/hermes/cache/scratch/...`); source
+private scratch directory outside this repository; source
 repositories were fingerprinted before and after each run.
 
 ## What changed
@@ -41,7 +41,7 @@ repositories were fingerprinted before and after each run.
 
 ## Live console proof (single local repository)
 
-Subject: `C:\Users\iamhu\Documents\CLAWMAS_2026\06_EXPERIMENTS\R206_JUDGE_GROUND_TRUTH\source`
+Subject: one local Git repository, pseudonymized in the published corpus
 (11 local branches, current branch `main`).
 
 Driven in Chromium against `http://127.0.0.1:8798/`:
@@ -80,11 +80,10 @@ Additional totals for the successful runs:
   and candidate patch series; 32 retained no manifest artifacts and are not
   counted as produced patch series.
 * GitHub clones: 346 branches analysed (10 multi-branch); 1,547,483 bytes of
-  exhibit HTML; branch counts up to 145 (hfx), 110 (hyperfabric-evolution) and
-  73 (local) completed.
+  exhibit HTML; branch counts up to 145, 110 and 73 completed.
 * Every successful run produced a committed evidence bundle and an offline
   `exhibit.html`. Fingerprint comparison reported `mutated=false` for every
-  repository; one GitHub run (`project-brain-control-plane`, timed out at 300 s)
+  repository; one GitHub run (620 branches, timed out at 300 s)
   had a `rev-parse HEAD` fingerprint timeout on one side, while its symbolic HEAD
   and full ref set were unchanged.
 
@@ -97,18 +96,18 @@ Local 12 failures:
   local repo conditions, reported as analysis errors with exit code 1.
 * 1 linked worktree whose backlink did not match (`ValueError: Linked worktree
   backlink mismatch`).
-* 1 analysis timeout at 240 s on an 814-branch repository (`pb-m4-trace-r002`).
+* 1 analysis timeout at 240 s on an 814-branch repository.
 
 GitHub clone 1 failure:
 
-* `project-brain-control-plane` (620 branches) timed out in analysis at 300 s.
+* One 620-branch repository timed out in analysis at 300 s.
 
 Restoration edge cases:
 
 * 3 local multi-branch repositories produced no plan because the disposable
   restoration clone could not read from its partial-clone remote
   (`sandbox clone failed`, classified as `sandbox_clone_failed`).
-* `hfx` (145 branches) produced its evidence bundle and exhibit, but
+* One 145-branch repository produced its evidence bundle and exhibit, but
   `restoration_architect.py` could not diff a binary/LFS PDF blob in the
   disposable clone (`git diff --binary ... unsupported filetype`).
 
@@ -131,9 +130,18 @@ python3 tools/run_local_corpus.py --scan "$HOME" --work-dir <scratch>/corpus \
 Raw per-repository records from this run are in `docs/validation/`
 (`local_results.jsonl`, `github_clone_results.jsonl`); the generated aggregates are in `qualification_summary.json`.
 
+For publication, filesystem paths, run directories, raw error text and
+non-default branch names were replaced with stable pseudonymous placeholders
+(`local-corpus://subject-NNNN`, `runs/<corpus>/subject-NNNN`,
+`other-branch-NNNN`, and a fixed "withheld: detailed log is not published"
+notice). Outcome fields (`failure_class`, `restoration_status`,
+`restoration_class`, `restoration_manifest_present`, `restoration_patch_count`)
+are recorded explicitly, so the published report regenerates without access to
+any private log or working directory.
+
 ## Boundaries
 
-* No public push and no DEV submission were performed or authorized here.
+* Validation was performed locally before publication; this document reports the local run.
 * The console remains local-only (`127.0.0.1`), standard-library only, and does
   not merge, delete or rewrite source code.
 * Failure counts above are part of the evidence; a repository that is itself

@@ -30,8 +30,8 @@ no step depends on the GitHub API, `gh`, or any remote metadata.
 
 | Corpus | Repositories | Input file | Input SHA-256 |
 |---|---:|---|---|
-| `local` | 337 | `local_results.jsonl` | `434ae62cc8c389651f97e8c46fd586a7e72f2b2e028178b5354f12903d29cf21` |
-| `github_clone` | 12 | `github_clone_results.jsonl` | `386400d846cfc9857134f4ea3bf8dd18f0c0f0e03733bebc6884a769c532d683` |
+| `local` | 337 | `local_results.jsonl` | `b15483a97ae90eb9f63db8b382ec9407cbaf53928f039d53166bd4ca7d460d05` |
+| `github_clone` | 12 | `github_clone_results.jsonl` | `c1cf490227d6f892e714c0a55dd41d5a235896127b4e1bfdacb9fcc93998e0d4` |
 
 | Corpus | OK | Failed | Branches | Multi-branch | Patch series | Patches | Rest. failed | Mutated |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|

@@ -100,7 +100,7 @@ section{margin-top:42px}.case{margin:11px 0;overflow:hidden}summary{cursor:point
 .proof{border-left:3px solid #66dbc8;padding-left:20px}.proof code{overflow-wrap:anywhere}
 footer{color:var(--muted);margin-top:52px;border-top:1px solid var(--line);padding-top:18px}
 </style></head><body><main>
-<div class="eyebrow">CLAWMAS · OFFLINE VERIFIABLE EXHIBIT</div>
+<div class="eyebrow">OFFLINE VERIFIABLE EXHIBIT</div>
 <h1>Recover the history.<br>Preserve the evidence.</h1>
 <p class="lede">Repository Archaeologist distinguishes committed branch history from file-content similarity. It recommends review; it does not automatically merge, erase, or rewrite source.</p>
 <div class="stats">""" + stat_html + """</div>

@@ -61,6 +61,6 @@
   },
   "restoration_edges": [
     "3 local multi-branch repos: trial-merge diff could not be produced (see raw results)",
-    "1 GitHub clone (hfx, 145 branches): git diff --binary failed on a binary/LFS blob in the disposable clone"
+    "1 GitHub clone (145 branches): git diff --binary failed on a binary/LFS blob in the disposable clone"
   ]
 }
