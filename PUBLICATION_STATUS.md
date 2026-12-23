@@ -5,7 +5,9 @@ Status: adapter-ready; working declaration, not a certification.
 ## Repository identity
 
 - Repository: Footloose9/clawmas-repository-archaeologist
-- Reviewed state: candidate b514f23 on public `main` (2026-12-22), downstream of release 1.0.0
+- Reviewed state: candidate **`88fc71568f3489c6a2e292d48270de3a0e5a9e37`** on public `main` (2026-12-23), code `b514f237ca0fabc6d200c55c29b82cf8ba901f6a` plus a CI-only fixture identity fix, downstream of release 1.0.0
+- Current suite: **206 tests, OK, 3 skipped, RC=0**; CI run **51220800542** (`Archaeology reproducibility`) and run **51220801575** (`Validate repository profile`) passed on `88fc715`
+- Live DEV post currently cites `69048f2` / 183 tests; see `docs/R240_SUBMISSION_RECONCILIATION.md` for the reconciliation and the safe post edit
 - Suite role: read-only repository archaeology benchmark and evidence producer
 - Lineage: original
 - Canonicality: public-research

@@ -8,7 +8,7 @@ Status: closed at `b514f23` (2026-12-22), public `main`.
 - Dossier gate: clean dossier exits 0; exhibit + manifest + analysis rewrite exits 2 with `dossier exhibit does not match re-rendered evidence exhibit`; manifest-only tamper exits 2 with `analysis exhibit digest does not match exhibit.html`.
 - Packaging/skill: clean venv install; `ra skill-path` lists both `SKILL.md` and `INTERPRETATION.md`; the sdist includes `docs/*.jsonl`.
 - Behavior: `ra series` refuses a merge commit with exit 2 (`halted.reason: merge_head`, empty `validated`); the qualification report refuses to overwrite its input, writes atomically, and closes the manifest handle; unreadable/mismatched manifests classify as unverified; restoration head stripping and candidate-patch isolation are fixed.
-- Public tree: worktree clean; code reviewed at `b514f23`; this closure commit is metadata only; publication status and conformance profile point to `b514f23`.
+- Public tree: worktree clean; R227 code reviewed at `b514f23`; `88fc715` adds a CI-only fixture identity fix; this closure doc is metadata only; publication status and conformance profile point to `88fc715`.
 
 ## Non-claims / residual risks
 

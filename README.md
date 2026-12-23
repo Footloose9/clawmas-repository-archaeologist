@@ -153,6 +153,8 @@ python3 -m unittest discover -s tests -v
 
 206 tests with 3 environment-specific skips (Linux-only confinement checks skip on Windows; Windows path checks skip on Linux). The suite includes long Git-history fixtures (atomic evidence bundling, restoration trial merges and stress replay); a full run on this Windows machine takes about 15 minutes. CI (`.github/workflows/ci.yml`) runs the suite, installs the package to check the `ra --version` entry point, `ra skill-path` and that the judge-console assets resolve from the installed package, builds the synthetic fixture, produces a census and validates the output structure on every push.
 
+Current public tip: **`88fc715`** (code `b514f23` plus a CI-only fixture identity fix). CI run **51220800542** passed on `88fc715`; the full suite is 206 tests, OK, 3 skipped, RC=0. The 4:57 demo was recorded at `69048f2` and predates the later dossier-exhibit re-render gate, which is covered by current code and tests but is not claimed in the video. See `docs/R240_SUBMISSION_RECONCILIATION.md`.
+
 The installed console script is covered end to end: `pip install .` into a clean virtual environment builds a `py3-none-any` wheel, and `ra dossier` from that installation produced the summary shown above (`needs_review`, 5 patches, `source_mutated: false`) in 35 s, with `ra verify` exiting `0`.
 
 ## Limitations and non-claims
@@ -175,6 +177,7 @@ The installed console script is covered end to end: `pip install .` into a clean
 - [docs/QUALIFICATION.md](docs/QUALIFICATION.md) - qualification runs and results
 - [docs/UPSTREAM_EVIDENCE.md](docs/UPSTREAM_EVIDENCE.md) - real mcporter/OpenShell dossiers, patch-size fix, and what is not claimed
 - [SECURITY.md](SECURITY.md) - supported versions, private vulnerability reporting, security model
+- [CONTRIBUTING.md](CONTRIBUTING.md) - contribution scope, reporting, and review expectations
 
 ## License
 
