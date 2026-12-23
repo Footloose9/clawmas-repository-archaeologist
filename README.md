@@ -104,6 +104,8 @@ In both runs the source fingerprint was identical before and after. Every count 
 
 Separately, four private repositories (names withheld) were audited read-only: 75 non-baseline branches, 74 `candidate_for_human_choice` and 1 `archive_no_restoration`, 0 merges or deletions, 0 source mutations. Only aggregate counts are published. Details and SHA-256 digests for the public re-run are in [docs/UPSTREAM_EVIDENCE.md](docs/UPSTREAM_EVIDENCE.md).
 
+A further five-repository operator field trial (2026-12-22), run from a separate working copy, produced 67 findings (22 archive, 38 human choice, 7 restoration candidates) across five gate-passing dossiers with every source repository left unmodified. That trial exposed the structured-fingerprint compatibility defect fixed in `tools/ci_gate.py`; the aggregate record is in [docs/PORTFOLIO_FIELD_TRIALS.md](docs/PORTFOLIO_FIELD_TRIALS.md).
+
 ## Use it from OpenClaw
 
 The repository ships an OpenClaw skill in `skills/repository-archaeologist/`. It teaches an OpenClaw agent to run the engine with `exec`, read `manifest.json` and `RESTORATION.md` with `read`, and write an `OPERATOR_BRIEF.md` with `write` that quotes only numbers present in the dossier.
@@ -176,6 +178,7 @@ The installed console script is covered end to end: `pip install .` into a clean
 - [docs/RECEIPT_TRANSPARENCY.md](docs/RECEIPT_TRANSPARENCY.md) - what the execution receipt does and does not attest
 - [docs/QUALIFICATION.md](docs/QUALIFICATION.md) - qualification runs and results
 - [docs/UPSTREAM_EVIDENCE.md](docs/UPSTREAM_EVIDENCE.md) - real mcporter/OpenShell dossiers, patch-size fix, and what is not claimed
+- [docs/PORTFOLIO_FIELD_TRIALS.md](docs/PORTFOLIO_FIELD_TRIALS.md) - five-repository operator field trial and the structured-fingerprint fix
 - [SECURITY.md](SECURITY.md) - supported versions, private vulnerability reporting, security model
 - [CONTRIBUTING.md](CONTRIBUTING.md) - contribution scope, reporting, and review expectations
 

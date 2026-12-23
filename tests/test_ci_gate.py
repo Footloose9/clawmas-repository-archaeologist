@@ -103,6 +103,50 @@ class CiGateTests(unittest.TestCase):
         self.assertEqual(result["problems"], [])
         rederive.assert_called_once()
 
+    def test_structured_fingerprints_pass_when_unchanged(self):
+        fingerprint = {
+            "head": "abc123",
+            "refs": "abc123 refs/heads/main",
+            "symbolic_head": "refs/heads/main",
+        }
+        self.manifest["invariants"]["fingerprint_before"] = fingerprint
+        self.manifest["invariants"]["fingerprint_after"] = dict(fingerprint)
+        self._write_manifest()
+        with mock.patch.object(ci_gate, "_rederive", return_value=(True, "ok")), \
+                self._patch_rerender():
+            result = ci_gate.evaluate(self.dossier)
+        self.assertTrue(result["passed"])
+        self.assertEqual(result["problems"], [])
+
+    def test_changed_structured_fingerprint_fails_closed(self):
+        before = {
+            "head": "abc123",
+            "refs": "abc123 refs/heads/main",
+            "symbolic_head": "refs/heads/main",
+        }
+        after = dict(before)
+        after["head"] = "def456"
+        self.manifest["invariants"]["fingerprint_before"] = before
+        self.manifest["invariants"]["fingerprint_after"] = after
+        self._write_manifest()
+        with mock.patch.object(ci_gate, "_rederive") as rederive:
+            result = ci_gate.evaluate(self.dossier)
+        self.assertFalse(result["passed"])
+        self.assertIn("source fingerprint changed between before and after",
+                      " ".join(result["problems"]))
+        rederive.assert_not_called()
+
+    def test_malformed_structured_fingerprint_fails_closed(self):
+        self.manifest["invariants"]["fingerprint_before"] = {}
+        self.manifest["invariants"]["fingerprint_after"] = {}
+        self._write_manifest()
+        with mock.patch.object(ci_gate, "_rederive") as rederive:
+            result = ci_gate.evaluate(self.dossier)
+        self.assertFalse(result["passed"])
+        self.assertIn("source fingerprint evidence is missing",
+                      " ".join(result["problems"]))
+        rederive.assert_not_called()
+
     def test_manifest_files_update_does_not_override_stale_analysis_digest(self):
         artifact = self.dossier / "exhibit.html"
         artifact.write_text("tampered\n", encoding="utf-8")

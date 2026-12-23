@@ -84,7 +84,7 @@ class PatchSeriesTests(unittest.TestCase):
         poison["steps"][0]["branch"] = evil
         poison["steps"][0]["conflicts"] = ["a`<img src=x onerror=alert(1)>`|b"]
         poison["halted"] = {"step": 1, "branch": evil,
-                            "reason": "halt <b>bad</b>"}
+                            "reason": "halt <b>bad</b> [link](https://evil.example/x)"}
         rendered = ps.render_markdown(poison)
         # Untrusted reason text is HTML-escaped; names are fenced as code so
         # Markdown renderers cannot treat their angle brackets or pipes as markup.
@@ -92,6 +92,7 @@ class PatchSeriesTests(unittest.TestCase):
         self.assertIn("``x`<script>alert(1)</script>`\\|tail``", rendered)
         self.assertNotIn("| 1 | x`<script>", rendered)
         self.assertNotIn("`|tail", rendered)
+        self.assertNotIn("[link](", rendered)
 
     def test_failed_check_halts_and_keeps_validated_prefix(self):
         one = self.branch("one", {"one.txt": "one\n"})

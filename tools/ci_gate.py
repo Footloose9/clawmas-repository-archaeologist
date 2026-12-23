@@ -134,6 +134,19 @@ def check_manifest(dossier, manifest):
     return problems
 
 
+def _valid_fingerprint(value):
+    """Accept the current structured fingerprint and the legacy string form."""
+    if isinstance(value, str):
+        return bool(value)
+    if not isinstance(value, dict):
+        return False
+    return (
+        isinstance(value.get("head"), str) and bool(value.get("head")) and
+        isinstance(value.get("refs"), str) and
+        isinstance(value.get("symbolic_head"), str)
+    )
+
+
 def check_invariants(manifest, dossier=None):
     problems = []
     if manifest.get("schema") != DOSSIER_SCHEMA:
@@ -149,15 +162,7 @@ def check_invariants(manifest, dossier=None):
     if inv.get("recommendation_only") is not True:
         problems.append("recommendation_only is not true")
     before, after = inv.get("fingerprint_before"), inv.get("fingerprint_after")
-    if isinstance(before, dict) and isinstance(after, dict):
-        # The dossier builder records the full fingerprint object (head,
-        # symbolic ref and refs), not a string.  Compare structurally so a
-        # clean dossier is not rejected for the correct evidence shape.
-        if not before or not after:
-            problems.append("source fingerprint evidence is missing")
-        elif before != after:
-            problems.append("source fingerprint changed between before and after")
-    elif not isinstance(before, str) or not before or not isinstance(after, str) or not after:
+    if not _valid_fingerprint(before) or not _valid_fingerprint(after):
         problems.append("source fingerprint evidence is missing")
     elif before != after:
         problems.append("source fingerprint changed between before and after")

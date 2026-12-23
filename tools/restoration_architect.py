@@ -552,7 +552,9 @@ def _md_text(value):
     """Keep untrusted text inert in a Markdown report rendered with raw HTML."""
     text = str(value).replace("\r", " ").replace("\n", " ")
     text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-    return re.sub(r"(\\*)\|", lambda m: m.group(1) + "\\|", text)
+    text = text.replace("\\", "\\\\")
+    text = re.sub(r"([`*_\[\]~])", r"\\\1", text)
+    return text.replace("|", "\\|")
 
 
 def _md_code(value):

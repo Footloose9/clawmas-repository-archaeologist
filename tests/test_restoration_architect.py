@@ -134,7 +134,11 @@ class RestorationArchitectTests(unittest.TestCase):
         poison = json.loads(json.dumps(manifest))
         evil = "x`<script>alert(1)</script>`|tail"
         poison["entries"][0]["branch"] = evil
-        poison["entries"][0]["reason"] = "bad <img src=x onerror=alert(1)>"
+        poison["entries"][0]["reason"] = (
+            "bad <img src=x onerror=alert(1)> "
+            "[click](https://evil.example/x) ![pixel](https://evil.example/p.png) "
+            "**bold** _em_ ~strike~ `tick`"
+        )
         if poison.get("validation"):
             poison["validation"]["command"] = ["run", evil]
         brief = render_markdown(poison)
@@ -144,6 +148,10 @@ class RestorationArchitectTests(unittest.TestCase):
         self.assertIn("``x`<script>alert(1)</script>`\\|tail``", brief)
         self.assertNotIn("| x`<script>", brief)
         self.assertNotIn("`|tail", brief)
+        self.assertNotIn("[click](", brief)
+        self.assertNotIn("![pixel](", brief)
+        self.assertNotIn("**bold**", brief)
+        self.assertNotIn("~strike~", brief)
 
     def test_cumulative_patch_reproduces_integrated_tree(self):
         manifest, _ = self._restore()
