@@ -57,7 +57,7 @@ These exceed the official minimum and should not be presented as official requir
 - R209 report, receipt, marker, and source-context reconciliation.
 - Full regression: 67 passed, 3 Linux-only skips (historical R209).
 - Targeted adversarial regression: 52 passed, 3 Linux-only skips, 0 failures (historical R209).
-- Current hardening increment at `88fc715`: full suite 206 tests, OK, 3 skipped, RC=0; CI run 51220800542 passed. The live DEV post still cites `69048f2`/183; see `docs/R240_SUBMISSION_RECONCILIATION.md`.
+- Current hardening increment at `9256bb6`: full suite 208 tests, OK, 3 skipped, RC=0; CI run 51231793941 passed. It adds inert Markdown rendering for untrusted restoration evidence names; `88fc715` remains the prior reviewed record. The live DEV post still cites `69048f2`/183; see `docs/R240_SUBMISSION_RECONCILIATION.md`.
 - Independent verifier exit 0.
 - No automatic merge, deletion, reset, prune, or publication path.
 - Exact same-workflow native denial-record correlation, screen recording, and a clean release commit.

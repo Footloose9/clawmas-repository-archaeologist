@@ -6,12 +6,16 @@ Status: 2026-12-23. This is the current reconciliation record for the Workshop W
 
 - Live DEV post: `https://dev.to/footloose9/repository-archaeologist-recover-forgotten-git-history-without-letting-an-agent-delete-it-4i58` (200, correct title and body).
 - Live post snapshot as last read: says **183 tests** and **current public tip `69048f2`**. This is stale relative to the public repository.
-- Current code/CI record: **`88fc71568f3489c6a2e292d48270de3a0e5a9e37`** (code `b514f237ca0fabc6d200c55c29b82cf8ba901f6a` plus CI-only fixture identity fix); the latest tip at last verification was **`dfa40d7`**, a governance/reconciliation docs-only commit.
-- Full suite on the current tree: **206 tests, OK, 3 skipped, RC=0** (`full_suite_release2.log`, 1482.805 s). The new fixture test passes with no global Git identity (`GIT_CONFIG_GLOBAL` empty; `GIT_CONFIG_NOSYSTEM=1`).
-- CI on `88fc715`: run **51220800542** (`Archaeology reproducibility`) and run **51220801575** (`Validate repository profile`) both **success**; on `dfa40d7`: runs **51221362515** (`Archaeology reproducibility`) and **51221362818** (`Validate repository profile`) both **success**. The previous run on `b514f23` (`51200053959`) failed only on the CI-only fixture commit identity.
-- Conformance profile and `PUBLICATION_STATUS.md` now point to `88fc715` for the reviewed/current record.
+- Current code/CI record: **`9256bb6a1c4e519004e0a16b2760dfada6f6841a`**, adding inert Markdown rendering for untrusted restoration evidence names to `88fc71568f3489c6a2e292d48270de3a0e5a9e37` (code `b514f237ca0fabc6d200c55c29b82cf8ba901f6a` plus CI-only fixture identity fix).
+- Full suite on the current code tree: **208 tests, OK, 3 skipped, RC=0** (`full_suite_markdown_fix_20261223.log`, 1022.130 s). The earlier release-2 run on `88fc715` was 206 tests in 1482.805 s; the fixture test also passes with no global Git identity (`GIT_CONFIG_GLOBAL` empty; `GIT_CONFIG_NOSYSTEM=1`).
+- CI on `9256bb6`: run **51231793941** (`Archaeology reproducibility`) **success**. On `88fc715`: run **51220800542** (`Archaeology reproducibility`) and run **51220801575** (`Validate repository profile`) both **success**. The previous run on `b514f23` (`51200053959`) failed only on the CI-only fixture commit identity.
+- Conformance profile and `PUBLICATION_STATUS.md` now point to `9256bb6` for the reviewed/current record.
 - Demo video: 4:57, 44,290,088 bytes, sha256 `c9cf61879fab44e896d441490efc923302442aa90242cb0694f89e9029f6febb`, hosted on Pages. It was recorded at `69048f2`; it predates the later dossier-exhibit re-render gate. The gate is in current code/tests, but the video is not claimed to show it.
 - Upstream evidence: post-fix mcporter snapshot `9c7d15d588eba9d87eb010b146053d7e9294fd17` gives 19 local branches, 18 candidate entries, 19 patch files (18 candidates plus integration), 649,227 bytes, largest 257,192, verify 0 / gate 0, `source_mutated: false`. The earlier post-fix `49bed84` snapshot gave 21 patch files / 20 candidates / 878,125 bytes. The pre-fix `0ece542` snapshot gave 21 / 20 / 302,380,587 bytes. OpenShell `cc422a58be8d32c3909c9ac1679cb73506bd102e` gives 531 branches, 530 analysed, 525 patch series, 1,203,198 paths, 1,291.15 s, exhibit 91,297,694 bytes. A fresh clone (`84d1a43`) gives 536 branches / 535 analysis entries and an 18,446-group / ~704 MB report; it is the current upstream tip but was not the video's run.
+
+## Markdown rendering hardening (2026-12-23)
+
+Adversarial follow-up found that `tools/restoration_architect.py` and `tools/patch_series.py` interpolated untrusted branch names, conflict labels, and reason text directly into Markdown reports. A repository with a hostile branch name could inject raw HTML into the generated restoration brief or dossier when rendered by an HTML-enabled Markdown consumer. The fix escapes display text and wraps evidence names in delimiter-safe inline code spans; patch bytes, classification, and trial-merge decisions are unchanged. Unit tests cover both renderers, a `markdown-it` (`html: true`) rendering check confirmed no live tags survive, the full 208-test suite passed locally, and CI run `51231793941` passed on code `9256bb6`. The live DEV post still needs the safe edit below.
 
 ## Stale or superseded records
 
@@ -26,8 +30,8 @@ Status: 2026-12-23. This is the current reconciliation record for the Workshop W
 
 ## Recommended post edit (safe, non-disruptive)
 
-1. Replace **183** with **206** in the two current statements (reproducibility setup and judges' fast path).
-2. Replace current public tip **`69048f2`** with **`88fc715`**, noting code `b514f23` plus CI-only fixture fix, or say “current public tip `88fc715`; code `b514f23`”.
+1. Replace **183** with **208** in the two current statements (reproducibility setup and judges' fast path).
+2. Replace current public tip **`69048f2`** with **`9256bb6`**, noting the rendering hardening on top of `88fc715`.
 3. Add one sentence: “The 4:57 video was recorded at `69048f2`; it predates the later dossier-exhibit re-render gate, which is covered by current code and tests but is not claimed in the video.”
 4. Link `docs/UPSTREAM_EVIDENCE.md` from the reproducibility section so the 21/20/878,125 and 18/18/649,227 snapshots are traceable.
 5. Keep the video URL, hash, chapters, Agent Session disclosure, and the explicit no-native-execution/no-authority-attestation language unchanged.
@@ -43,4 +47,4 @@ Do not add a native-execution or authority-attestation claim, and do not change 
 
 ## Verification
 
-Re-verify after any edit: HTTP 200, title, body length, absence of the stale `183` / `69048f2` text, presence of the current tip and 206 count, link statuses, and the live MP4 HTTP 200 / content-length / ETag.
+Re-verify after any edit: HTTP 200, title, body length, absence of the stale `183` / `69048f2` text, presence of the current tip and 208 count, link statuses, and the live MP4 HTTP 200 / content-length / ETag.
