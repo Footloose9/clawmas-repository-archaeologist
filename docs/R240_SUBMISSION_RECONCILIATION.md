@@ -21,6 +21,7 @@ Status: 2026-12-23. This is the current reconciliation record for the Workshop W
 - `R238` board cites `63247da` / 147 tests and an old CI run. It is a board snapshot, not current state.
 - `R239_HARDENING_20261222/suite_final_8fa4ce0.log` is the v1.0.0-era run (147 collected, 144/3/0, 485.98 s), not the current 206-test run.
 - `R239_HARDENING_20261222/public_runs/mcporter_dossier/restoration/manifest.json` is an empty materialization (`entries: []`, `branch_count 0`). Use `mcporter_materialized_dossier` or re-run; do not cite the empty one.
+- `07_IMPLEMENTATION/submission_drafts/DEV_POST_FINAL_R238.md` is a **144 / `e5aa200`** draft, not the live **183 / `69048f2`** page; do not publish it as-is. The live page is authoritative, and the safe live edit is the five-point patch in this document.
 - `docs/REPUBLICATION_INVENTORY.md` and `docs/PUBLIC_RELEASE_INVENTORY.md` are pre-release snapshots with older trees and counts.
 
 ## Recommended post edit (safe, non-disruptive)
