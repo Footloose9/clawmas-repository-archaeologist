@@ -73,6 +73,26 @@ class PatchSeriesTests(unittest.TestCase):
         self.assertTrue((out / "SERIES.md").exists())
         self.assertEqual(json.loads((out / "manifest.json").read_text())["schema"], ps.SCHEMA)
 
+    def test_markdown_rendering_keeps_hostile_names_inert(self):
+        one = self.branch("one", {"one.txt": "one\n"})
+        out = self.root / "out"
+        manifest = ps.build_series(self.repo, self.synthesis([one]), ["one"], out)
+        poison = json.loads(json.dumps(manifest))
+        evil = "x`<script>alert(1)</script>`|tail"
+        poison["series"]["requested"] = [evil]
+        poison["series"]["validated"] = [evil]
+        poison["steps"][0]["branch"] = evil
+        poison["steps"][0]["conflicts"] = ["a`<img src=x onerror=alert(1)>`|b"]
+        poison["halted"] = {"step": 1, "branch": evil,
+                            "reason": "halt <b>bad</b>"}
+        rendered = ps.render_markdown(poison)
+        # Untrusted reason text is HTML-escaped; names are fenced as code so
+        # Markdown renderers cannot treat their angle brackets or pipes as markup.
+        self.assertIn("halt &lt;b&gt;bad&lt;/b&gt;", rendered)
+        self.assertIn("``x`<script>alert(1)</script>`\\|tail``", rendered)
+        self.assertNotIn("| 1 | x`<script>", rendered)
+        self.assertNotIn("`|tail", rendered)
+
     def test_failed_check_halts_and_keeps_validated_prefix(self):
         one = self.branch("one", {"one.txt": "one\n"})
         two = self.branch("two", {"two.txt": "two\n"})

@@ -548,28 +548,48 @@ def build_restoration(repo, bundle_path, output, *, branch="restoration/integrat
         shutil.rmtree(sandbox, ignore_errors=True)
 
 
+def _md_text(value):
+    """Keep untrusted text inert in a Markdown report rendered with raw HTML."""
+    text = str(value).replace("\r", " ").replace("\n", " ")
+    text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    return re.sub(r"(\\*)\|", lambda m: m.group(1) + "\\|", text)
+
+
+def _md_code(value):
+    """Render a value inside an unambiguous code span, even if it has backticks."""
+    text = str(value).replace("\r", " ").replace("\n", " ")
+    text = re.sub(r"(\\*)\|", lambda m: m.group(1) + "\\|", text)
+    ticks = "`"
+    while ticks in text:
+        ticks += "`"
+    if text.startswith(("`", " ")) or text.endswith(("`", " ")):
+        return f"{ticks} {text} {ticks}"
+    return f"{ticks}{text}{ticks}"
+
+
 def render_markdown(manifest):
     a = manifest["archaeology"]
     i = manifest["integration"]
     lines = [
         "# Restoration plan",
         "",
-        f"- Evidence bundle: `{a['bundle_stage']}` (re-verified against the live repository)",
-        f"- Report sha256: `{a['report_sha256']}`",
-        f"- Integration branch (disposable clone): `{i['branch']}` at `{i['head']}`",
-        f"- Cumulative patch: `{i['patch']}` ({len(i['changed_files'])} files vs baseline)",
-        f"- Source repository mutated: no (fingerprint `{manifest['invariants']['source_fingerprint_before'][:16]}…` unchanged)",
+        f"- Evidence bundle: {_md_code(a['bundle_stage'])} (re-verified against the live repository)",
+        f"- Report sha256: {_md_code(a['report_sha256'])}",
+        f"- Integration branch (disposable clone): {_md_code(i['branch'])} at {_md_code(i['head'])}",
+        f"- Cumulative patch: {_md_code(i['patch'])} ({len(i['changed_files'])} files vs baseline)",
+        f"- Source repository mutated: no (fingerprint {_md_code(str(manifest['invariants']['source_fingerprint_before'])[:16] + '…')} unchanged)",
         "",
         "| Branch | Gate | Disposition | Reason | Patch |",
         "|---|---|---|---|---|",
     ]
     for e in manifest["entries"]:
-        lines.append("| `{}` | {} | `{}` | {} | {} |".format(
-            e["branch"], e["recovery_review_gate"], e["disposition"], e["reason"],
-            "`" + e["patch"] + "`" if e["patch"] else "-"))
+        lines.append("| {} | {} | {} | {} | {} |".format(
+            _md_code(e["branch"]), _md_text(e["recovery_review_gate"]),
+            _md_code(e["disposition"]), _md_text(e["reason"]),
+            _md_code(e["patch"]) if e["patch"] else "-"))
     lines += ["", "## Disposition summary", ""]
     for key in sorted(manifest["summary"]):
-        lines.append(f"- `{key}`: {manifest['summary'][key]}")
+        lines.append(f"- {_md_code(key)}: {_md_text(manifest['summary'][key])}")
     lines += [
         "",
         "## Invariants",
@@ -581,7 +601,8 @@ def render_markdown(manifest):
     ]
     v = manifest.get("validation")
     if v:
-        lines += ["## Validation", "", f"- Command: `{' '.join(str(x) for x in v.get('command', []))}`",
+        command = " ".join(str(x) for x in v.get("command", []))
+        lines += ["## Validation", "", f"- Command: {_md_code(command)}",
                   f"- Result: rc={v.get('rc')} ok={v.get('ok')}", ""]
     return "\n".join(lines)
 

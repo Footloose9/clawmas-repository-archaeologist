@@ -308,24 +308,25 @@ def build_series(repo, synthesis, branches, output, *, branch="restoration/serie
 def render_markdown(manifest):
     inv = manifest["invariants"]
     lines = ["# Patch series validation", "",
-             "- Baseline: `%s`" % manifest["baseline_head"],
-             "- Requested: %s" % ", ".join("`%s`" % b for b in manifest["series"]["requested"]),
-             "- Validated prefix: %s" % (", ".join("`%s`" % b for b in manifest["series"]["validated"]) or "none"),
+             f"- Baseline: {ra._md_code(manifest['baseline_head'])}",
+             "- Requested: %s" % (", ".join(ra._md_code(b) for b in manifest["series"]["requested"]) or "none"),
+             "- Validated prefix: %s" % (", ".join(ra._md_code(b) for b in manifest["series"]["validated"]) or "none"),
              "- Series applies cleanly: %s" % ("yes" if manifest["series_ok"] else "no"),
-             "- Source repository mutated: no (fingerprint `%s...` unchanged)" % inv["source_fingerprint_before"][:16],
+             f"- Source repository mutated: no (fingerprint {ra._md_code(str(inv['source_fingerprint_before'])[:16] + '...')} unchanged)",
              "- Human application required: yes", "",
              "| Step | Branch | Status | Detail |", "| ---: | --- | --- | --- |"]
     for step in manifest["steps"]:
         detail = ""
         if step.get("conflicts"):
-            detail = "conflicts: " + ", ".join(step["conflicts"])
+            detail = "conflicts: " + ", ".join(ra._md_code(p) for p in step["conflicts"])
         elif step.get("check"):
-            detail = "check rc=%s" % step["check"].get("rc")
-        lines.append("| %d | `%s` | %s | %s |" % (
-            step["order"], step["branch"], step["status"], detail))
+            detail = "check rc=%s" % ra._md_text(step["check"].get("rc"))
+        lines.append("| %d | %s | %s | %s |" % (
+            step["order"], ra._md_code(step["branch"]), ra._md_text(step["status"]), detail))
     if manifest.get("halted"):
-        lines += ["", "Halted at step %d (`%s`): %s." % (
-            manifest["halted"]["step"], manifest["halted"]["branch"], manifest["halted"]["reason"])]
+        lines += ["", "Halted at step %d (%s): %s." % (
+            manifest["halted"]["step"], ra._md_code(manifest["halted"]["branch"]),
+            ra._md_text(manifest["halted"]["reason"]))]
     return "\n".join(lines) + "\n"
 
 

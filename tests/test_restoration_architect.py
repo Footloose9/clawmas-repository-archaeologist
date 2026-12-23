@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from generate_judge_ground_truth import create as create_fixture
 from recoverable_run import run as record_bundle, committed_bundle_path
-from restoration_architect import build_restoration, _candidate_diff, _classify
+from restoration_architect import build_restoration, render_markdown, _candidate_diff, _classify
 from test_archaeologist_adversarial import git
 
 
@@ -128,6 +128,22 @@ class RestorationArchitectTests(unittest.TestCase):
         self.assertFalse(manifest["invariants"]["auto_delete_in_source"])
         self.assertEqual(manifest["invariants"]["source_fingerprint_before"],
                          manifest["invariants"]["source_fingerprint_after"])
+
+    def test_markdown_rendering_keeps_hostile_names_inert(self):
+        manifest, _ = self._restore()
+        poison = json.loads(json.dumps(manifest))
+        evil = "x`<script>alert(1)</script>`|tail"
+        poison["entries"][0]["branch"] = evil
+        poison["entries"][0]["reason"] = "bad <img src=x onerror=alert(1)>"
+        if poison.get("validation"):
+            poison["validation"]["command"] = ["run", evil]
+        brief = render_markdown(poison)
+        # Untrusted reason text is HTML-escaped; names are fenced as code so
+        # Markdown renderers cannot treat their angle brackets or pipes as markup.
+        self.assertIn("bad &lt;img src=x onerror=alert(1)&gt;", brief)
+        self.assertIn("``x`<script>alert(1)</script>`\\|tail``", brief)
+        self.assertNotIn("| x`<script>", brief)
+        self.assertNotIn("`|tail", brief)
 
     def test_cumulative_patch_reproduces_integrated_tree(self):
         manifest, _ = self._restore()
