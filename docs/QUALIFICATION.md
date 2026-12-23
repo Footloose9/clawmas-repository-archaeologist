@@ -1,6 +1,6 @@
 # Qualification evidence: OpenShell-native archaeology prototype
 
-**Status:** historical R209 qualification evidence, preserved as written at the time. Current version, test count, and verification scope are documented in [README.md](../README.md); this page is an incremental engineering log, not a description of the `v1.0.0` release.
+**Status:** historical R209 qualification evidence, preserved as written at the time. References below to a pending DEV post, public push, or survey response describe the R209 record; see [R240_SUBMISSION_RECONCILIATION.md](R240_SUBMISSION_RECONCILIATION.md) for current publication status. Current version, test count, and verification scope are documented in [README.md](../README.md); this page is an incremental engineering log, not a description of the `v1.0.0` release.
 
 ## Scope
 
@@ -50,7 +50,7 @@ An independent host-local comparison returned HTTP 200 for `/api/tags`. This is 
 - The archaeology receipt records `native_execution_verified=false` and `authority_attested=false`; it does not itself attest protected authority.
 - The network witness proves observed allow/deny behavior for one local metadata boundary only. It proves no general filesystem boundary or credential isolation.
 - A short screen recording must show actual software, OpenClaw participation, OpenShell in action, independent verification, and repository preservation.
-- The official DEV post, sanitized public release, and NVIDIA feedback survey remain pending. The survey is required for North Pole Security award eligibility.
+- At R209 the official DEV post, sanitized public release, and NVIDIA feedback survey were pending (see R240 for current status). The survey is required for North Pole Security award eligibility.
 
 ## Reproduction
 
@@ -80,8 +80,8 @@ Official challenge: https://dev.to/challenges/openclaw-2026-12-16
 - Agent integration: embedded local and gateway runs produced clean turns but no tool call; the only genuine
   native OpenClaw `exec` invocation remains R205 session `e69056d8-8140-4fc9-801d-e0afc303c5bf` event 8.
   A genuine agent-directed loop is not claimed.
-- Receipt defaults remain `native_execution_verified=false` and `authority_attested=false`. Video, public push,
-  and submission remain pending and require explicit owner approval.
+- Receipt defaults remain `native_execution_verified=false` and `authority_attested=false`. At R209, video, public push,
+  and submission were pending and required explicit owner approval (see R240 for current status).
 
 ## R225 adversarial verification and live judge console
 
@@ -101,7 +101,7 @@ Official challenge: https://dev.to/challenges/openclaw-2026-12-16
   Smoke-verified live: 11 streamed events, steps 0-4, workflow success `true`, evidence valid `true`, exhibit HTTP
   200, verify exit 0, forgery verdict `REJECTED` (`chain_self_consistent: true`, `rederived_ok: false`).
 - Receipt defaults remain `native_execution_verified=false` and `authority_attested=false`. No agent-directed
-  OpenClaw `exec` loop is claimed. Public push and submission remain pending explicit owner approval.
+  OpenClaw `exec` loop is claimed. At R209, public push and submission were pending explicit owner approval (see R240 for current status).
 
 ## R226 Restoration Architect (the Yang) and live-plan console
 

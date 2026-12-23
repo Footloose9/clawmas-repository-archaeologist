@@ -2,7 +2,7 @@
 
 **Main track:** Workshop Wonders
 **Tag:** `#openclawchallenge`
-**Status:** final draft; not submitted
+**Status:** historical draft; superseded by the live DEV post (`5331792`): https://dev.to/footloose9/repository-archaeologist-recover-forgotten-git-history-without-letting-an-agent-delete-it-4i58. The live post is canonical.
 
 ## The problem
 

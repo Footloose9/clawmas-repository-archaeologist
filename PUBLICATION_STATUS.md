@@ -5,9 +5,9 @@ Status: adapter-ready; working declaration, not a certification.
 ## Repository identity
 
 - Repository: Footloose9/clawmas-repository-archaeologist
-- Reviewed state: code **`9256bb6a1c4e519004e0a16b2760dfada6f6841a`** on public `main` (2026-12-23), adding inert Markdown rendering for untrusted restoration evidence names to `88fc715` (`b514f23` plus a CI-only fixture identity fix), downstream of release 1.0.0
-- Current suite: **208 tests, OK, 3 skipped, RC=0** (1022.130 s); CI run **51231793941** (`Archaeology reproducibility`) passed on `9256bb6`
-- Live DEV post currently cites `69048f2` / 183 tests; see `docs/R240_SUBMISSION_RECONCILIATION.md` for the reconciliation and the safe post edit
+- Reviewed state: code **`6151b17ca580923cc6604a9a2ff0fee8352f501a`** on public `main` (2026-12-23), integrating the structured/legacy fingerprint gate fix and evidence-escaping hardening on top of `9256bb6` (inert Markdown rendering for untrusted restoration evidence names) and `88fc715` (`b514f23` plus a CI-only fixture identity fix), downstream of release 1.0.0
+- Current suite: **211 tests, OK, 3 skipped, RC=0** (842.755 s); CI run **51247306142** (`Archaeology reproducibility`) passed on `6151b17`
+- Live DEV post (`5331792`) cites `6151b17` / 211 tests and discloses the 4:57 video's older on-screen `cf99137` / 141-test snapshot; see `docs/R240_SUBMISSION_RECONCILIATION.md`. Documentation-only commits after `6151b17` do not change code or tests.
 - Suite role: read-only repository archaeology benchmark and evidence producer
 - Lineage: original
 - Canonicality: public-research
