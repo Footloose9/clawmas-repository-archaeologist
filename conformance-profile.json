@@ -12,7 +12,7 @@
     "kind": "original",
     "upstream_refs": [],
     "local_changes_summary": "Profile added without changing domain behavior; existing repository declarations remain authoritative for domain-specific scope.",
-    "reviewed_commit": "81a406bd928f49c40c55eb03e11f43dbb36ce536"
+    "reviewed_commit": "b514f237ca0fabc6d200c55c29b82cf8ba901f6a"
   },
   "license": {
     "spdx_expression": "MIT",
@@ -62,7 +62,7 @@
     "test_commands": [
       "python -m unittest discover -s tests -v"
     ],
-    "last_reviewed_commit": "81a406bd928f49c40c55eb03e11f43dbb36ce536",
+    "last_reviewed_commit": "b514f237ca0fabc6d200c55c29b82cf8ba901f6a",
     "limitations": [
       "Evidence recommendations do not authorize merge, delete, prune, restore, or publish operations.",
       "Public scale results are aggregate and exclude private corpus identity and content."

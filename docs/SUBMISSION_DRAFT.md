@@ -54,7 +54,7 @@ For the sponsor track, show (1) an actual allowed read-only archaeology tool cal
 
 ## Engineering checks
 
-Recorded qualification includes a full R209 regression of 67 passed with 3 Linux-only skips. A current targeted adversarial/regression run covering ancestry, object identity, evidence publication, receipts, tamper rejection, and exhibit rendering passed 52 tests with 3 Linux-only skips. The final public release should rerun the documented full suite at the release commit and retain its environment and result receipt.
+Recorded qualification includes a full R209 regression of 67 passed with 3 Linux-only skips. A targeted adversarial/regression run covering ancestry, object identity, evidence publication, receipts, tamper rejection, and exhibit rendering passed 52 tests with 3 Linux-only skips. At the R227 hardening increment, the final full suite is 206 tests, OK, 3 skipped, RC=0 at b514f23; the 67/52 figures remain historical. The final public release should rerun the documented full suite at the release commit and retain its environment and result receipt.
 
 The evidence receipt separates four ideas often conflated by AI demonstrations: **a report exists**, **its bytes match the committed digest**, **its source checkout remains the same**, and **an autonomous agent executed it**. The first three can be demonstrated deterministically. The fourth requires its own tool invocation record.
 

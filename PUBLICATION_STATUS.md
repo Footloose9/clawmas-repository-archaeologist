@@ -5,7 +5,7 @@ Status: adapter-ready; working declaration, not a certification.
 ## Repository identity
 
 - Repository: Footloose9/clawmas-repository-archaeologist
-- Reviewed state: candidate 81a406b on public `main` (2026-12-22), downstream of release 1.0.0
+- Reviewed state: candidate b514f23 on public `main` (2026-12-22), downstream of release 1.0.0
 - Suite role: read-only repository archaeology benchmark and evidence producer
 - Lineage: original
 - Canonicality: public-research

@@ -55,8 +55,9 @@ The official judging criteria are meaningful OpenClaw use, practical usefulness,
 These exceed the official minimum and should not be presented as official requirements:
 
 - R209 report, receipt, marker, and source-context reconciliation.
-- Full regression: 67 passed, 3 Linux-only skips.
-- Targeted adversarial regression: 52 passed, 3 Linux-only skips, 0 failures.
+- Full regression: 67 passed, 3 Linux-only skips (historical R209).
+- Targeted adversarial regression: 52 passed, 3 Linux-only skips, 0 failures (historical R209).
+- Current hardening increment at b514f23: full suite 206 tests, OK, 3 skipped, RC=0.
 - Independent verifier exit 0.
 - No automatic merge, deletion, reset, prune, or publication path.
 - Exact same-workflow native denial-record correlation, screen recording, and a clean release commit.
