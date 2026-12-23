@@ -79,6 +79,11 @@ class RestorationArchitectTests(unittest.TestCase):
         repo = self.root / "unrelated"
         repo.mkdir()
         git(repo, "init", "-q", "-b", "main")
+        # CI runners do not inherit a global Git identity; this fixture must be
+        # self-contained so the test fails for the behaviour it tests, not for
+        # missing author metadata.
+        git(repo, "config", "user.name", "Clawmas Fixture")
+        git(repo, "config", "user.email", "fixture@example.invalid")
         (repo / "a.txt").write_text("a\n", encoding="utf-8")
         git(repo, "add", "a.txt")
         git(repo, "commit", "-q", "-m", "a")
