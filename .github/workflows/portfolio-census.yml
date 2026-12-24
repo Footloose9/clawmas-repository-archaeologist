@@ -145,7 +145,7 @@ jobs:
             --workers 2 \
             --timeout 900 \
             --restore-timeout 900 \
-            --restore-min-branches 1
+            --restore-min-branches 2
 
       - name: Verify source repositories stayed unchanged
         if: always()
