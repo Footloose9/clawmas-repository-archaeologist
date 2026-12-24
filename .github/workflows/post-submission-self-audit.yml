@@ -1,0 +1,80 @@
+name: Post-submission self-audit
+
+on:
+  push:
+    branches:
+      - "post-submission/**"
+  pull_request:
+    paths:
+      - ".github/workflows/post-submission-self-audit.yml"
+      - "tools/**"
+      - "tests/**"
+      - "pyproject.toml"
+      - "MANIFEST.in"
+      - "docs/POST_SUBMISSION_DOGFOOD_R001.md"
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic-dossier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out RaRa
+        uses: actions/checkout@v4
+
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install RaRa
+        run: python -m pip install .
+
+      - name: Build synthetic judge repository
+        run: |
+          python tools/generate_judge_ground_truth.py \
+            --repo "$RUNNER_TEMP/rara-self-audit/source"
+
+      - name: Build complete dossier
+        run: |
+          ra dossier "$RUNNER_TEMP/rara-self-audit/source" \
+            --baseline main \
+            --out "$RUNNER_TEMP/rara-self-audit/dossier" \
+            --timeout 300
+
+      - name: Re-run the CI gate against the live synthetic repository
+        run: |
+          ra gate \
+            --dossier "$RUNNER_TEMP/rara-self-audit/dossier" \
+            --repo "$RUNNER_TEMP/rara-self-audit/source" \
+            --baseline main \
+            --timeout 900
+
+      - name: Assert read-only and verification invariants
+        run: |
+          python - "$RUNNER_TEMP/rara-self-audit/dossier/manifest.json" <<'PY'
+          import json
+          import sys
+
+          with open(sys.argv[1], encoding="utf-8") as handle:
+              manifest = json.load(handle)
+
+          assert manifest["schema"] == "repository-archaeologist.dossier.v1"
+          assert manifest["analysis"]["success"] is True
+          assert manifest["verification"]["re_derived_from_live_repository"] is True
+          assert manifest["invariants"]["source_repository_mutated"] is False
+          assert manifest["invariants"]["recommendation_only"] is True
+          assert manifest["restoration"]["auto_merge"] is False
+          assert manifest["restoration"]["auto_delete"] is False
+          print("post-submission self-audit invariants: PASS")
+          PY
+
+      - name: Upload self-audit dossier
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rara-self-audit-dossier
+          path: "${{ runner.temp }}/rara-self-audit/dossier"
+          if-no-files-found: error
