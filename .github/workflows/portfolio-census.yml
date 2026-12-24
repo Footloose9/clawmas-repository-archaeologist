@@ -1,0 +1,228 @@
+name: Portfolio census
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  census:
+    name: Read-only public portfolio census
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out RaRa
+        uses: actions/checkout@v4
+        with:
+          repository: Footloose9/clawmas-repository-archaeologist
+          ref: main
+          path: rara
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install RaRa
+        run: python -m pip install ./rara
+
+      - name: Check out Agent Conformance Lab
+        uses: actions/checkout@v4
+        with:
+          repository: Footloose9/agent-conformance-lab
+          ref: main
+          path: portfolio/agent-conformance-lab
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check out Scientia Universalis
+        uses: actions/checkout@v4
+        with:
+          repository: Footloose9/scientia-universalis
+          ref: main
+          path: portfolio/scientia-universalis
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check out Hyperfabric Evolution
+        uses: actions/checkout@v4
+        with:
+          repository: Footloose9/hyperfabric-evolution
+          ref: main
+          path: portfolio/hyperfabric-evolution
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check out Pro Se Legal Assistant
+        uses: actions/checkout@v4
+        with:
+          repository: Footloose9/pro-se-legal-assistant
+          ref: main
+          path: portfolio/pro-se-legal-assistant
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check out ACPX
+        uses: actions/checkout@v4
+        with:
+          repository: Footloose9/acpx
+          ref: main
+          path: portfolio/acpx
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check out RaRa demo package
+        uses: actions/checkout@v4
+        with:
+          repository: Footloose9/clawmas-repository-archaeologist-demo
+          ref: main
+          path: portfolio/clawmas-repository-archaeologist-demo
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Record exact public scope and pre-run fingerprints
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/rara-portfolio-census"
+          python - "$GITHUB_WORKSPACE" "$RUNNER_TEMP/rara-portfolio-census/scope-before.json" <<'PY'
+          import json
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          workspace = Path(sys.argv[1])
+          output = Path(sys.argv[2])
+          subjects = [
+              ("clawmas-repository-archaeologist", workspace / "rara"),
+              ("agent-conformance-lab", workspace / "portfolio/agent-conformance-lab"),
+              ("scientia-universalis", workspace / "portfolio/scientia-universalis"),
+              ("hyperfabric-evolution", workspace / "portfolio/hyperfabric-evolution"),
+              ("pro-se-legal-assistant", workspace / "portfolio/pro-se-legal-assistant"),
+              ("acpx", workspace / "portfolio/acpx"),
+              ("clawmas-repository-archaeologist-demo",
+               workspace / "portfolio/clawmas-repository-archaeologist-demo"),
+          ]
+
+          def git(path, *args):
+              return subprocess.check_output(
+                  ["git", "-C", str(path), *args],
+                  text=True,
+                  stderr=subprocess.STDOUT,
+              ).strip()
+
+          def optional_git(path, *args):
+              try:
+                  return git(path, *args)
+              except subprocess.CalledProcessError:
+                  return ""
+
+          records = []
+          for name, path in subjects:
+              records.append({
+                  "repository": name,
+                  "path": str(path),
+                  "head": git(path, "rev-parse", "--verify", "HEAD"),
+                  "symbolic_head": optional_git(path, "symbolic-ref", "-q", "HEAD"),
+                  "refs": git(path, "show-ref"),
+                  "status": git(path, "status", "--porcelain", "--untracked-files=all"),
+              })
+          output.write_text(json.dumps({
+              "schema": "repository-archaeologist.portfolio-scope.v1",
+              "visibility_scope": "public",
+              "repositories": records,
+          }, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+          PY
+
+      - name: Run RaRa portfolio census
+        run: |
+          set -euo pipefail
+          ra portfolio \
+            --out "$RUNNER_TEMP/rara-portfolio-census/portfolio" \
+            --scan "$GITHUB_WORKSPACE" \
+            --workers 2 \
+            --timeout 900 \
+            --restore-timeout 900 \
+            --restore-min-branches 0
+
+      - name: Verify source repositories stayed unchanged
+        if: always()
+        run: |
+          set -euo pipefail
+          python - "$GITHUB_WORKSPACE" \
+            "$RUNNER_TEMP/rara-portfolio-census/scope-before.json" \
+            "$RUNNER_TEMP/rara-portfolio-census/scope-after.json" \
+            "$RUNNER_TEMP/rara-portfolio-census/portfolio-integrity.json" <<'PY'
+          import json
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          workspace = Path(sys.argv[1])
+          before_path = Path(sys.argv[2])
+          after_path = Path(sys.argv[3])
+          integrity_path = Path(sys.argv[4])
+          before = json.loads(before_path.read_text(encoding="utf-8"))
+
+          def git(path, *args):
+              return subprocess.check_output(
+                  ["git", "-C", str(path), *args],
+                  text=True,
+                  stderr=subprocess.STDOUT,
+              ).strip()
+
+          def optional_git(path, *args):
+              try:
+                  return git(path, *args)
+              except subprocess.CalledProcessError:
+                  return ""
+
+          after_records = []
+          differences = []
+          for item in before["repositories"]:
+              path = Path(item["path"])
+              current = {
+                  "repository": item["repository"],
+                  "path": str(path),
+                  "head": git(path, "rev-parse", "--verify", "HEAD"),
+                  "symbolic_head": optional_git(path, "symbolic-ref", "-q", "HEAD"),
+                  "refs": git(path, "show-ref"),
+                  "status": git(path, "status", "--porcelain", "--untracked-files=all"),
+              }
+              after_records.append(current)
+              for field in ("head", "symbolic_head", "refs", "status"):
+                  if current[field] != item[field]:
+                      differences.append({
+                          "repository": item["repository"],
+                          "field": field,
+                          "before": item[field],
+                          "after": current[field],
+                      })
+
+          after_path.write_text(json.dumps({
+              "schema": before["schema"],
+              "visibility_scope": before["visibility_scope"],
+              "repositories": after_records,
+          }, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+          result = {
+              "schema": "repository-archaeologist.portfolio-integrity.v1",
+              "source_repositories_unchanged": not differences,
+              "differences": differences,
+          }
+          integrity_path.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n",
+                                     encoding="utf-8")
+          if differences:
+              raise SystemExit("source repository fingerprint/status changed")
+          print("portfolio source-integrity check: PASS")
+          PY
+
+      - name: Upload portfolio census
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rara-portfolio-census
+          path: \${{ runner.temp }}/rara-portfolio-census
+          if-no-files-found: error
+          retention-days: 14
