@@ -76,5 +76,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: rara-self-audit-dossier
-          path: "$RUNNER_TEMP/rara-self-audit/dossier"
+          path: "${{ runner.temp }}/rara-self-audit/dossier"
           if-no-files-found: error
