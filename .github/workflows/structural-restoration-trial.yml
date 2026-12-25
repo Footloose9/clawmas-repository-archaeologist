@@ -20,9 +20,18 @@ jobs:
           git -C scientia checkout --detach FETCH_HEAD
       - name: Execute restoration trial
         run: python3 -m tools.structural_trial scientia restoration-results.json
+      - name: Generate controlled Git history
+        run: python3 -m tools.structural_history_fixture "$RUNNER_TEMP/history-fixture" "$RUNNER_TEMP/history-truth.json"
+      - name: Investigate history without ground truth argument
+        run: python3 -m tools.history_reconstruction_trial investigate "$RUNNER_TEMP/history-fixture" history-findings.json
+      - name: Evaluate historical reconstruction
+        run: python3 -m tools.history_reconstruction_trial evaluate history-findings.json history-evaluation.json --truth "$RUNNER_TEMP/history-truth.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
           name: restoration-results
-          path: restoration-results.json
+          path: |
+            restoration-results.json
+            history-findings.json
+            history-evaluation.json
           retention-days: 7
