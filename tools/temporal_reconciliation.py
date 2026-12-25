@@ -58,6 +58,10 @@ def reconcile(candidates, observations, current_heads):
                      "evidence": [{"disposition": s, "reference": e} for s, e in matches],
                      "reason": "conflicting_observations" if len(states) > 1 else
                                "caller_supplied_observation" if states else "no_current_observation",
+                     "historical_evidence": [{"observed_head": h, "disposition": s, "reference": e}
+                         for (k, h), entries in sorted(indexed.items()) if k == key and h != head
+                         for s, e in sorted(set(entries))],
+                     "restoration_review_required": state not in RESOLVED,
                      "mutation_authorized": False})
     rows.sort(key=lambda row: (row["repository"], row["baseline"], row["candidate"]))
     return {"schema": "repository-archaeologist.temporal-reconciliation.v1",
