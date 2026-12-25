@@ -1,0 +1,44 @@
+name: RaRa semantic review
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "feat/temporal-reconciliation-r001"]
+    paths: ["review-queue/*.json"]
+permissions:
+  contents: read
+concurrency:
+  group: rara-semantic-review
+  cancel-in-progress: false
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Restore review ledger
+        uses: actions/cache@v4
+        with:
+          path: review-results
+          key: rara-review-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            rara-review-
+      - name: Process approved evidence
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          MODEL: ${{ vars.RARA_OPENAI_MODEL || 'gpt-6.2-sol' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$OPENAI_API_KEY" || { echo "OPENAI_API_KEY is unavailable"; exit 1; }
+          shopt -s nullglob
+          for packet in review-queue/*.json; do
+            python tools/hosted_review.py "$packet" --model "$MODEL" --results review-results --execute
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: semantic-review-results
+          path: review-results/
+          if-no-files-found: ignore
