@@ -2,7 +2,7 @@ name: RaRa semantic review qualification
 on:
   workflow_dispatch:
   push:
-    branches: [main, "feat/temporal-reconciliation-r001"]
+    branches: [main, "feat/temporal-reconciliation-r001", "feat/provider-dispatch-r002"]
     paths: ["tools/**", "tests/**", "review-queue/*.json", ".github/workflows/semantic-review.yml"]
 permissions:
   contents: read
@@ -21,5 +21,11 @@ jobs:
         run: python3 -m unittest discover -s tests -p test_inference_providers.py
       - name: Verify transport adapters
         run: python3 -m unittest discover -s tests -p test_inference_transports.py
+      - name: Verify provider review binding
+        run: python3 -m unittest discover -s tests -p test_provider_review.py
+      - name: Verify provider request identity
+        run: python3 -m unittest discover -s tests -p test_provider_request_identity.py
+      - name: Verify contribution policy discovery
+        run: python3 -m unittest discover -s tests -p test_contribution_policy.py
       - name: Central provider routing
         run: echo 'Portfolio inference is executed by Footloose9/agent-conformance-lab; no repository-local paid inference.'

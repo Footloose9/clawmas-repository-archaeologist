@@ -18,7 +18,8 @@ def handoffs(report):
                     "candidate_revision": candidate, "target_revision": head,
                     "evidence": row["evidence"],
                     "required_checks": ["rederive_live_evidence", "trial_apply_in_disposable_clone",
-                                        "regression_tests", "review_diff"],
+                                        "discover_native_contribution_policy", "evaluate_introduction_history",
+                                        "run_native_required_checks", "regression_tests", "review_diff"],
                     "authority": "proposal", "source_mutation_authorized": False}
         proposal["work_key"] = hashlib.sha256(json.dumps(proposal, sort_keys=True).encode()).hexdigest()
         proposals.append(proposal)

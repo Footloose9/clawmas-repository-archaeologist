@@ -43,6 +43,7 @@ def chat_completions(provider, credential, packet):
     return {"response_id":result.get("id"), "reported_model":result.get("model"),
             "usage":{"input_tokens":usage.get("prompt_tokens"),
                      "output_tokens":usage.get("completion_tokens"),
-                     "total_tokens":usage.get("total_tokens")}, "text":output}
+                     "total_tokens":usage.get("total_tokens"),
+                     "cost":usage.get("cost")}, "text":output}
 
 TRANSPORTS = {"responses":responses, "chat_completions":chat_completions}
