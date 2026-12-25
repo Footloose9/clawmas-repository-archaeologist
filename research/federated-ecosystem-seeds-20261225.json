@@ -1,0 +1,95 @@
+{
+  "schema": "portfolio-external-research-seed.v1",
+  "date": "2026-12-25",
+  "records": [
+    {
+      "repository": "ast-grep/ast-grep",
+      "destination": "RaRa",
+      "state": "discovered_unqualified",
+      "rights_verified": false
+    },
+    {
+      "repository": "GumTreeDiff/gumtree",
+      "destination": "RaRa",
+      "state": "discovered_unqualified",
+      "rights_verified": false
+    },
+    {
+      "repository": "Wilfred/difftastic",
+      "destination": "RaRa",
+      "state": "discovered_unqualified",
+      "rights_verified": false
+    },
+    {
+      "repository": "SoftwareHeritage/swh-scanner",
+      "destination": "RaRa",
+      "state": "discovered_unqualified",
+      "rights_verified": false
+    },
+    {
+      "repository": "joernio/joern",
+      "destination": "RaRa",
+      "state": "discovered_unqualified",
+      "rights_verified": false
+    },
+    {
+      "repository": "shaun031/CodeBase-Time-Machine",
+      "destination": "RaRa",
+      "state": "discovered_unqualified",
+      "rights_verified": false
+    },
+    {
+      "repository": "dbos-inc/dbos-transact-py",
+      "destination": "Federation",
+      "state": "discovered_unqualified",
+      "rights_verified": false
+    },
+    {
+      "repository": "hatchet-dev/hatchet",
+      "destination": "Federation",
+      "state": "discovered_unqualified",
+      "rights_verified": false
+    },
+    {
+      "repository": "conductor-oss/conductor",
+      "destination": "Federation",
+      "state": "discovered_unqualified",
+      "rights_verified": false
+    },
+    {
+      "repository": "cloudevents/spec",
+      "destination": "Federation",
+      "state": "discovered_unqualified",
+      "rights_verified": false
+    },
+    {
+      "repository": "slsa-framework/slsa",
+      "destination": "Federation",
+      "state": "discovered_unqualified",
+      "rights_verified": false
+    },
+    {
+      "repository": "in-toto/in-toto",
+      "destination": "Federation",
+      "state": "discovered_unqualified",
+      "rights_verified": false
+    }
+  ],
+  "additional_sources": [
+    "https://legislation.github.io/data-documentation/",
+    "https://xrpl.org/docs/references/protocol/transactions/metadata"
+  ],
+  "qualification": [
+    "exact revision",
+    "source comparison",
+    "rights compatibility",
+    "behavioral falsification",
+    "destination native CI"
+  ],
+  "authority": "research candidates only",
+  "origin": {
+    "repository": "Footloose9/agent-conformance-lab",
+    "path": "research/ecosystem-seeds-20261225.json",
+    "revision": "376ef69d1b46d6f00636ed63e25157a25cb746dc"
+  }
+}
