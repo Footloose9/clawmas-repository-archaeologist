@@ -29,8 +29,17 @@ def federated_cycle(packet):
     from temporal_reconciliation import reconcile
     report = reconcile(packet["candidates"], packet["observations"], packet["current_heads"])
     proposals = handoffs(report)
+    from structural_restoration import challenge
+    structural = []
+    for item in packet.get("structural_observations", []):
+        repo = item["repository"].lower()
+        if packet["current_heads"].get(repo) != item["revision"]:
+            raise ValueError("structural observation revision mismatch")
+        structural.append({"repository": repo, "challenge": challenge(
+            item["revision"], item["nodes"], item["observations"], item.get("assumptions", []))})
     result = {"schema": "rara.federated-cycle.v1", "reconciliation": report,
-              "engineering": proposals, "engineering_complete": False}
+              "engineering": proposals, "structural_challenges": structural,
+              "discovery_errors": packet.get("errors", []), "engineering_complete": False}
     result["evidence_digest"] = hashlib.sha256(json.dumps(result, sort_keys=True).encode()).hexdigest()
     return result
 
