@@ -18,7 +18,7 @@ jobs:
     steps:
       - name: Fetch public ledger and pinned publisher
         run: |
-          git clone --depth 1 --branch feat/portfolio-inference-provider-r001 https://github.com/Footloose9/agent-conformance-lab.git provider
+          git clone --depth 1 --branch main https://github.com/Footloose9/agent-conformance-lab.git provider
           git -C provider fetch --depth 1 origin 2b2b6094cc02de1089a91ed53d90f626629aa63f
           git -C provider show 2b2b6094cc02de1089a91ed53d90f626629aa63f:tools/publish_portfolio_results.py > publisher.py
       - name: Publish repository-local advisory receipts
