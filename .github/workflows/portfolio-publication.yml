@@ -6,6 +6,9 @@ on:
       dispatch_id:
         required: false
         type: string
+      ledger_revision:
+        required: false
+        type: string
       expected_revision:
         required: false
         type: string
@@ -28,17 +31,26 @@ jobs:
         env:
           EXPECTED: ${{ inputs.expected_revision }}
           DISPATCH: ${{ inputs.dispatch_id }}
+          LEDGER: ${{ inputs.ledger_revision }}
         run: |
           set -euo pipefail
           if [[ -n "$DISPATCH" ]]; then
             [[ "$DISPATCH" =~ ^[0-9a-f]{64}$ ]]
             test "$EXPECTED" = "$GITHUB_SHA"
+            [[ "$LEDGER" =~ ^[0-9a-f]{40}$ ]]
           fi
-          jq -n --arg dispatch "$DISPATCH" --arg revision "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" '{dispatch_id:$dispatch,revision:$revision,run:$run,attempt:$attempt}' > native-binding.json
+          jq -n --arg dispatch "$DISPATCH" --arg revision "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" --arg ledger "$LEDGER" '{ledger_revision:$ledger,dispatch_id:$dispatch,revision:$revision,run:$run,attempt:$attempt}' > native-binding.json
       - name: Fetch public ledger and pinned publisher
+        env:
+          LEDGER: ${{ inputs.ledger_revision }}
         run: |
           git clone --depth 1 --branch main https://github.com/Footloose9/agent-conformance-lab.git provider
           git -C provider fetch --depth 1 origin 2b2b6094cc02de1089a91ed53d90f626629aa63f
+          if [[ -n "$LEDGER" ]]; then
+            git -C provider fetch --depth 1 origin "$LEDGER"
+            test "$(git -C provider rev-parse FETCH_HEAD)" = "$LEDGER"
+            git -C provider checkout --detach "$LEDGER"
+          fi
           git -C provider show 2b2b6094cc02de1089a91ed53d90f626629aa63f:tools/publish_portfolio_results.py > publisher.py
       - name: Publish repository-local advisory receipts
         env:
