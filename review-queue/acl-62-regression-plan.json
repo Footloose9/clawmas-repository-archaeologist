@@ -1,0 +1,12 @@
+{
+  "task": "architectural_reasoning",
+  "approved_for_external_inference": false,
+  "evidence": [
+    {
+      "repository": "footloose9/agent-conformance-lab",
+      "issue": 62,
+      "public_issue_excerpt": "## Scope\n\nKeep the Lab's qualification lane current without importing code or updating dependencies. Reconcile the existing source-catalog rows and historical OpenClaw R018 artifact against the exact public upstream heads observed during the portfolio continuation.\n\n## Current evidence\n\n- A2A catalog pin: `5f931b8a25fe66789f987ec4a55fc16ee9fe41ee`\n- A2A Lab source-registry pin: `bdd9c9edfaeb11c33714fee059bd73c65ddda4d9`\n- A2A comparison: `bdd9c9ed` is 14 commits ahead of the Hyperfabric historical pin and is the current A2A main head observed.\n- A2A TCK pin: `5e6f37c2d38eb3d7684686243c34d365c83df49b`; exact TCK pin remains unchanged in this check.\n- OpenClaw historical Hyperfabric pin: `2aab24fbb4a346ee201da31821d62e079e28e707`\n- OpenClaw current main observed: `902de7fd0ef2a322d75b76461952b003ccc05ee`\n- R018 patch base: `cf5cf7a8c609d8b26bd81495634eda973a2e4742`; current main is 17,266 commits ahead by GitHub comparison.\n- Current OpenClaw source inspection did not find the R018 `silentPendingProviders` / silent-expiry marker pattern. That is not proof of absence of equivalent behavior.\n\n## Required result\n\n1. Compare A2A protocol and TCK behavior at the current pins with explicit transport/version scope.\n2. Build a current-head OpenClaw red/green regression for R018's intended behavior, or record why the behavior is now structurally covered elsewhere.\n3. Preserve historical pins and patch blobs; do not replay R018 blindly.\n4. Record PASS, HOLD, or UNKNOWN separately for function, rights, integration, review and deployment.\n5. Link the resulting evidence from the portfolio crosswalk.\n\nNo package installation, runtime deployment, credentials, signing, release, or private-repository work is authorized by this issue."
+    }
+  ],
+  "question": "Design a source-bound regression plan; distinguish observed facts from unverified claims."
+}
