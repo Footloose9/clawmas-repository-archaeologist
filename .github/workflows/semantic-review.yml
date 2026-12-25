@@ -25,5 +25,7 @@ jobs:
         run: python3 -m unittest discover -s tests -p test_provider_review.py
       - name: Verify provider request identity
         run: python3 -m unittest discover -s tests -p test_provider_request_identity.py
+      - name: Verify contribution policy discovery
+        run: python3 -m unittest discover -s tests -p test_contribution_policy.py
       - name: Central provider routing
         run: echo 'Portfolio inference is executed by Footloose9/agent-conformance-lab; no repository-local paid inference.'
