@@ -1,7 +1,7 @@
 name: Structural restoration trial
 on:
   push:
-    branches: [feat/structural-restoration-r024, main]
+    branches: [feat/structural-restoration-r024, feat/native-dossier-c010, main]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -32,6 +32,11 @@ jobs:
           git -C scientia checkout --detach FETCH_HEAD
       - name: Compare inferred lineage with Git ancestry
         run: python3 -m tools.temporal_lineage_trial scientia "$RUNNER_TEMP/history-fixture" temporal-lineage.json
+      - name: Actualize native dossier
+        run: |
+          python3 tools/ra_cli.py dossier "$RUNNER_TEMP/history-fixture" --out "$RUNNER_TEMP/native-dossier" --historical-dependencies --temporal-source scientia
+          python3 tools/ra_cli.py gate --dossier "$RUNNER_TEMP/native-dossier" --repo "$RUNNER_TEMP/history-fixture"
+          python3 -c 'import json,os,pathlib; p=pathlib.Path(os.environ["RUNNER_TEMP"])/"native-dossier"; m=json.loads((p/"manifest.json").read_text()); assert {"historical-dependencies.json","temporal-lineage.json"} <= m["files"].keys()'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
@@ -41,4 +46,5 @@ jobs:
             history-findings.json
             history-evaluation.json
             temporal-lineage.json
+            ${{ runner.temp }}/native-dossier/
           retention-days: 7
