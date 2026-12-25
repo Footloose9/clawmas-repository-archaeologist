@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from inference_decision import decide
 from semantic_review import review
+from public_review_policy import approve
 
 
 def main():
@@ -13,7 +14,7 @@ def main():
     parser.add_argument("--results", required=True, type=Path)
     parser.add_argument("--execute", action="store_true")
     args = parser.parse_args()
-    packet = json.loads(args.packet.read_text(encoding="utf-8"))
+    packet = approve(json.loads(args.packet.read_text(encoding="utf-8")))
     args.results.mkdir(parents=True, exist_ok=True)
     decision = decide(packet, args.model)
     target = args.results / (decision["review_key"] + ".json")
