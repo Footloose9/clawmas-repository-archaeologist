@@ -1,0 +1,44 @@
+name: Structural restoration trial
+on:
+  push:
+    branches: [feat/structural-restoration-r024, main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Fetch exact public reasoning revision
+        run: |
+          git init scientia
+          git -C scientia fetch --depth=1 https://github.com/Footloose9/scientia-universalis.git f83f6eb24fe3d1d66917feed80e05f44158ddecf
+          git -C scientia checkout --detach FETCH_HEAD
+      - name: Execute restoration trial
+        run: python3 -m tools.structural_trial scientia restoration-results.json
+      - name: Generate controlled Git history
+        run: python3 -m tools.structural_history_fixture "$RUNNER_TEMP/history-fixture" "$RUNNER_TEMP/history-truth.json"
+      - name: Investigate history without ground truth argument
+        run: python3 -m tools.history_reconstruction_trial investigate "$RUNNER_TEMP/history-fixture" history-findings.json
+      - name: Evaluate historical reconstruction
+        run: python3 -m tools.history_reconstruction_trial evaluate history-findings.json history-evaluation.json --truth "$RUNNER_TEMP/history-truth.json"
+      - name: Fetch typed temporal reasoning
+        run: |
+          git -C scientia fetch --depth=1 https://github.com/Footloose9/scientia-universalis.git 3b7a88a437113acc33450e05287d8fafa3ad50cf
+          git -C scientia checkout --detach FETCH_HEAD
+      - name: Compare inferred lineage with Git ancestry
+        run: python3 -m tools.temporal_lineage_trial scientia "$RUNNER_TEMP/history-fixture" temporal-lineage.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: restoration-results
+          path: |
+            restoration-results.json
+            history-findings.json
+            history-evaluation.json
+            temporal-lineage.json
+          retention-days: 7

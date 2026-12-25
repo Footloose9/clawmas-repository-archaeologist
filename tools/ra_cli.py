@@ -243,6 +243,10 @@ def cmd_dossier(a):
     plan = json.loads(manifest_path.read_text(encoding="utf-8"))
     plan_summary = plan.get("summary") or plan_summary
     shutil.copyfile(analysis / "exhibit.html", out / "exhibit.html")
+    if getattr(a, "historical_dependencies", False):
+        history = _run("history_reconstruction_trial.py", ["investigate", repo, out / "historical-dependencies.json"])
+        if history.returncode != 0:
+            raise CliError("historical dependency investigation failed; partial dossier retained")
     after = _fingerprint(repo)
     if before != after:
         raise CliError("source repository changed during dossier build")
@@ -594,6 +598,7 @@ def build_parser():
     q.set_defaults(func=cmd_restore)
 
     q = sub.add_parser("dossier", help="build a self-contained review dossier for one repository")
+    q.add_argument("--historical-dependencies", action="store_true", help="include experimental historical Python dependency evidence")
     q.add_argument("repo", type=Path)
     q.add_argument("--out", required=True, type=Path)
     q.add_argument("--baseline", default=None,
