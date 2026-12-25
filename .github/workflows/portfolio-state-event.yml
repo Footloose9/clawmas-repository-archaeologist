@@ -1,0 +1,26 @@
+name: Portfolio state event
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'portfolio-ledger/**'
+  issues:
+    types: [opened, edited, labeled, reopened, closed]
+  pull_request:
+    types: [closed]
+permissions:
+  contents: read
+jobs:
+  emit:
+    if: github.event_name != 'pull_request' || github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Transmit revision-bound event
+        env:
+          GH_TOKEN: ${{ secrets.PORTFOLIO_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::PORTFOLIO_DISPATCH_TOKEN is not configured"
+            exit 1
+          fi
+          jq -n --arg repo "$GITHUB_REPOSITORY" --arg sha "$GITHUB_SHA" --arg event "$GITHUB_EVENT_NAME" --arg run "$GITHUB_RUN_ID" '{event_type:"portfolio-state-change",client_payload:{repository:$repo,revision:$sha,event:$event,run_id:$run}}' | gh api repos/Footloose9/agent-conformance-lab/dispatches --input -
