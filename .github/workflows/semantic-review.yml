@@ -17,5 +17,7 @@ jobs:
         run: python3 -m unittest discover -s tests -p test_engineering_handoff.py
       - name: Verify temporal reconciliation
         run: python3 -m unittest discover -s tests -p test_temporal_reconciliation.py
+      - name: Verify provider independence
+        run: python3 -m unittest discover -s tests -p test_inference_providers.py
       - name: Central provider routing
         run: echo 'Portfolio inference is executed by Footloose9/agent-conformance-lab; no repository-local paid inference.'
