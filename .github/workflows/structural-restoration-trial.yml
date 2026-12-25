@@ -26,6 +26,12 @@ jobs:
         run: python3 -m tools.history_reconstruction_trial investigate "$RUNNER_TEMP/history-fixture" history-findings.json
       - name: Evaluate historical reconstruction
         run: python3 -m tools.history_reconstruction_trial evaluate history-findings.json history-evaluation.json --truth "$RUNNER_TEMP/history-truth.json"
+      - name: Fetch typed temporal reasoning
+        run: |
+          git -C scientia fetch --depth=1 https://github.com/Footloose9/scientia-universalis.git 3b7a88a437113acc33450e05287d8fafa3ad50cf
+          git -C scientia checkout --detach FETCH_HEAD
+      - name: Compare inferred lineage with Git ancestry
+        run: python3 -m tools.temporal_lineage_trial scientia "$RUNNER_TEMP/history-fixture" temporal-lineage.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
@@ -34,4 +40,5 @@ jobs:
             restoration-results.json
             history-findings.json
             history-evaluation.json
+            temporal-lineage.json
           retention-days: 7
