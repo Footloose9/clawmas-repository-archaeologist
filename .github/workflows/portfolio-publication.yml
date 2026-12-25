@@ -41,39 +41,29 @@ jobs:
             [[ "$LEDGER" =~ ^[0-9a-f]{40}$ ]]
           fi
           jq -n --arg dispatch "$DISPATCH" --arg revision "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" --arg ledger "$LEDGER" '{ledger_revision:$ledger,dispatch_id:$dispatch,revision:$revision,run:$run,attempt:$attempt}' > native-binding.json
-      - name: Detect completed semantic replay
-        id: replay
-        env:
-          GH_TOKEN: ${{ github.token }}
-          DISPATCH: ${{ inputs.dispatch_id }}
-        run: |
-          set -euo pipefail
-          replay=false
-          if [[ -n "$DISPATCH" ]]; then
-            runs=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/workflows/portfolio-publication.yml/runs?event=workflow_dispatch&head_sha=$GITHUB_SHA&per_page=100")
-            if jq -e --arg title "Portfolio advisory $DISPATCH" --arg current "$GITHUB_RUN_ID" 'any(.[].workflow_runs[]; .display_title == $title and (.id|tostring) != $current and .conclusion == "success")' <<< "$runs" >/dev/null; then replay=true; fi
-          fi
-          echo "completed=$replay" >> "$GITHUB_OUTPUT"
       - name: Fetch public ledger and pinned publisher
-        if: steps.replay.outputs.completed != 'true'
         env:
           LEDGER: ${{ inputs.ledger_revision }}
         run: |
           git clone --depth 1 --branch main https://github.com/Footloose9/agent-conformance-lab.git provider
-          git -C provider fetch --depth 1 origin 2b2b6094cc02de1089a91ed53d90f626629aa63f
+          git -C provider fetch --depth 1 origin 570c16a66f2490b07b4a896440c990e2322fd417
           if [[ -n "$LEDGER" ]]; then
             git -C provider fetch --depth 1 origin "$LEDGER"
             test "$(git -C provider rev-parse FETCH_HEAD)" = "$LEDGER"
             git -C provider checkout --detach "$LEDGER"
           fi
-          git -C provider show 2b2b6094cc02de1089a91ed53d90f626629aa63f:tools/publish_portfolio_results.py > publisher.py
+          git -C provider show 570c16a66f2490b07b4a896440c990e2322fd417:tools/publish_portfolio_results.py > publisher.py
       - name: Publish repository-local advisory receipts
-        if: steps.replay.outputs.completed != 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           export PROVIDER_SHA="$(git -C provider rev-parse HEAD)"
           python3 publisher.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-advisory-effects-${{ github.run_attempt }}
+          path: advisory-receipts.json
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
