@@ -19,7 +19,6 @@ permissions:
 jobs:
   synthetic-dossier:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
     steps:
       - name: Check out RaRa
         uses: actions/checkout@v4
