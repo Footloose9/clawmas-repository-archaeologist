@@ -16,3 +16,17 @@ Discover, develop, test, integrate, activate, reconcile. Evidence retention and 
 ## Acceptance
 
 Use revision-bound native tests, ordinary diff review and readback of actual integration. Retain failures without promoting partial restoration as completed work. Publish evidence independently of engineering heads. Use destination-local authority or the existing authorized GitHub connector; do not assume cross-repository token scope. Avoid redundant qualification and new orchestration where incumbent functionality suffices.
+
+## Continuous operational reconciliation (2026-12-25)
+
+The owner directs the federation to operate independently of ChatGPT. Reuse incumbent RaRa, GitHub Actions and authorized OpenAI API integration. Discover, qualify, execute, independently review, verify, publish, integrate, retain and activate subsequent work. Continue independent productive work concurrently.
+
+- Discover arbitrary deadlines, token ceilings, fixed recovery counts, global serialization, stale pins, lost events and incomplete publication across all six repositories. Trace callers and defaults together; remove arbitrary restrictions, not explicit benchmark parameters, genuine provider limits or authorization boundaries.
+- Use deterministic source inspection, stable content identities and native evidence first; invoke authorized paid inference for semantic classification, implementation and independent adversarial review. Reuse applicable purchased results. No discretionary spending ceilings; owner manages expenditure.
+- Recover partial attempts from native artifacts even when ledger publication fails. Compare causal failure fingerprints; change corrective action on unchanged failure rather than blindly repeating it. Preserve history.
+- Select work dynamically across the six repositories, including active RaRa development. Use destination-local authority. Workflow changes require authorized publication; never bypass native permissions or expose credentials. Diagnose runner availability separately from dispatch; use native GitHub API/CLI where authorized.
+- Verify exact candidate and integration baseline, revalidate changed assumptions after rebase, and reconcile publication conflicts. Preserve branch protections and independent review. Do not infer success from missing checks.
+- No local inference, credential changes, private repository work or modifications to protected competition branches. No new competing orchestration framework.
+- Completion means demonstrated native discovery, source correction, independent review, tests, publication, integration, durable history and subsequent activation without conversational intervention.
+
+Prioritize execution recovery, durable work identity and reuse, cross-repository activation, operational reconciliation and substantive repository missions concurrently. A queued run is not execution; a committed correction is not demonstrated repair. Record actual blockers and adapt from evidence.
