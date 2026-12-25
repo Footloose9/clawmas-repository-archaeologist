@@ -247,6 +247,21 @@ def cmd_dossier(a):
         history = _run("history_reconstruction_trial.py", ["investigate", repo, out / "historical-dependencies.json"])
         if history.returncode != 0:
             raise CliError("historical dependency investigation failed; partial dossier retained")
+    temporal_source = getattr(a, "temporal_source", None)
+    if temporal_source:
+        from temporal_lineage import investigate
+        source = Path(temporal_source).resolve()
+        revision = "3b7a88a437113acc33450e05287d8fafa3ad50cf"
+        if _git(source, "rev-parse", "HEAD").strip() != revision:
+            raise CliError("unexpected temporal reasoning revision")
+        sys.path.insert(0, str(source))
+        try:
+            from examples.typed_temporal import analyze
+            result = investigate(repo, analyze)
+        finally:
+            sys.path.pop(0)
+        result["reasoning_revision"] = revision
+        (out / "temporal-lineage.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     after = _fingerprint(repo)
     if before != after:
         raise CliError("source repository changed during dossier build")
@@ -598,6 +613,7 @@ def build_parser():
     q.set_defaults(func=cmd_restore)
 
     q = sub.add_parser("dossier", help="build a self-contained review dossier for one repository")
+    q.add_argument("--temporal-source", type=Path, help="trusted checkout of pinned Scientia temporal reasoning")
     q.add_argument("--historical-dependencies", action="store_true", help="include experimental historical Python dependency evidence")
     q.add_argument("repo", type=Path)
     q.add_argument("--out", required=True, type=Path)
