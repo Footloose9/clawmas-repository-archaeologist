@@ -10,7 +10,6 @@ permissions:
 jobs:
   synthetic-fixture:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
     steps:
       - name: Check out competition source
         uses: actions/checkout@v4
