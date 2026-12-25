@@ -1,0 +1,29 @@
+name: Portfolio advisory publication
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 */6 * * *'
+  push:
+    branches: ["feat/portfolio-publication-r001"]
+    paths: [".github/workflows/portfolio-publication.yml"]
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: portfolio-advisory-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Fetch public ledger and pinned publisher
+        run: |
+          git clone --depth 1 --branch main https://github.com/Footloose9/agent-conformance-lab.git provider
+          git -C provider fetch --depth 1 origin 2b2b6094cc02de1089a91ed53d90f626629aa63f
+          git -C provider show 2b2b6094cc02de1089a91ed53d90f626629aa63f:tools/publish_portfolio_results.py > publisher.py
+      - name: Publish repository-local advisory receipts
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          export PROVIDER_SHA="$(git -C provider rev-parse HEAD)"
+          python3 publisher.py
