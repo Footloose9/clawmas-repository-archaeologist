@@ -23,3 +23,21 @@ def handoffs(report):
         proposal["work_key"] = hashlib.sha256(json.dumps(proposal, sort_keys=True).encode()).hexdigest()
         proposals.append(proposal)
     return {"schema": "rara.engineering-handoffs.v1", "proposals": proposals}
+
+def federated_cycle(packet):
+    """Run incumbent reconciliation and engineering routing as one evidence packet."""
+    from temporal_reconciliation import reconcile
+    report = reconcile(packet["candidates"], packet["observations"], packet["current_heads"])
+    proposals = handoffs(report)
+    result = {"schema": "rara.federated-cycle.v1", "reconciliation": report,
+              "engineering": proposals, "engineering_complete": False}
+    result["evidence_digest"] = hashlib.sha256(json.dumps(result, sort_keys=True).encode()).hexdigest()
+    return result
+
+if __name__ == "__main__":
+    import argparse
+    from pathlib import Path
+    parser = argparse.ArgumentParser()
+    parser.add_argument("input", type=Path)
+    args = parser.parse_args()
+    print(json.dumps(federated_cycle(json.loads(args.input.read_text())), sort_keys=True, indent=2))
