@@ -1,0 +1,61 @@
+{
+  "schema_version": "public-integrity.federation-capabilities.v1",
+  "repository": "Footloose9/clawmas-repository-archaeologist",
+  "default_branch": "main",
+  "role": "read-only repository archaeology benchmark and evidence producer",
+  "side_effect_policy": "read-only",
+  "surfaces": [
+    {
+      "kind": "skills",
+      "path": "skills",
+      "visibility": "public"
+    },
+    {
+      "kind": "tools",
+      "path": "tools",
+      "visibility": "public"
+    },
+    {
+      "kind": "tests",
+      "path": "tests",
+      "visibility": "public"
+    },
+    {
+      "kind": "review-queue",
+      "path": "review-queue",
+      "visibility": "public"
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "rara-unit-tests",
+      "kind": "native-ci",
+      "path": "tests",
+      "command": "python -m unittest discover -s tests -v",
+      "runtime": "python3",
+      "side_effects": "none"
+    },
+    {
+      "id": "rara-cli-contract",
+      "kind": "cli",
+      "path": "pyproject.toml",
+      "command": "python -m pip install . && ra --version && ra skill-path",
+      "runtime": "python3",
+      "side_effects": "isolated-install-only"
+    },
+    {
+      "id": "rara-synthetic-census",
+      "kind": "archaeology",
+      "path": "tools/archaeologist.py",
+      "command_template": "python tools/archaeologist.py --repo {fixture_repo} --baseline main --out {output}",
+      "runtime": "python3",
+      "side_effects": "local-output-only"
+    }
+  ],
+  "dogfood": {
+    "mode": "contract-first",
+    "fixture_policy": "central-synthetic-fixtures",
+    "consumer_selection": "central-federation-manifest",
+    "promotion": "never-implicit"
+  }
+}
