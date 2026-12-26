@@ -8,19 +8,28 @@ on:
     types: [opened, edited, labeled, reopened, closed]
   pull_request:
     types: [closed]
+  workflow_dispatch:
 permissions:
   contents: read
+env:
+  PUBLIC_INTEGRITY_APP_ID: '5872933'
+  FEDERATION_OWNER: Footloose9
 jobs:
   emit:
     if: github.event_name != 'pull_request' || github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/create-github-app-token@v2
+        id: public-integrity
+        with:
+          app-id: ${{ env.PUBLIC_INTEGRITY_APP_ID }}
+          private-key: ${{ secrets.PUBLIC_INTEGRITY_APP_PRIVATE_KEY }}
+          owner: ${{ env.FEDERATION_OWNER }}
+          repositories: agent-conformance-lab
+          permission-contents: write
       - name: Transmit revision-bound event
         env:
-          GH_TOKEN: ${{ secrets.PORTFOLIO_DISPATCH_TOKEN }}
+          GH_TOKEN: ${{ steps.public-integrity.outputs.token }}
         run: |
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::error::PORTFOLIO_DISPATCH_TOKEN is not configured"
-            exit 1
-          fi
+          set -euo pipefail
           jq -n --arg repo "$GITHUB_REPOSITORY" --arg sha "$GITHUB_SHA" --arg event "$GITHUB_EVENT_NAME" --arg run "$GITHUB_RUN_ID" '{event_type:"portfolio-state-change",client_payload:{repository:$repo,revision:$sha,event:$event,run_id:$run}}' | gh api repos/Footloose9/agent-conformance-lab/dispatches --input -
