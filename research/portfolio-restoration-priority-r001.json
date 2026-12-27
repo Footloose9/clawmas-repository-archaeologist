@@ -1,0 +1,274 @@
+{
+  "schema": "repository-archaeologist.portfolio-restoration-priority.v1",
+  "resolved_on": "2026-12-26 America/New_York",
+  "source_ledger": {
+    "repository": "Footloose9/agent-conformance-lab",
+    "path": "portfolio-ledger/restoration-reconciliation.json",
+    "blob_sha": "271e3041aadb083150e47c68f61358032a5b85ca"
+  },
+  "source_field_trial": {
+    "repository": "Footloose9/clawmas-repository-archaeologist",
+    "path": "docs/PORTFOLIO_FIELD_TRIALS.md",
+    "blob_sha": "aeb0e68eed45a44905fe3fde64db535b9e012859"
+  },
+  "scope": "public-read-only-evidence",
+  "application_policy": "No branch, commit, patch, dependency or candidate is applied by this register.",
+  "summary": {
+    "historical_candidates": 7,
+    "available_public_refs": 4,
+    "unresolved_historical_labels": 3,
+    "integrated_candidates": 3,
+    "superseded_candidates": 4
+  },
+  "candidates": [
+    {
+      "priority": 1,
+      "repository": "Footloose9/acpx",
+      "candidate": "fix/acpx-1005-preserve-config-values",
+      "historical_disposition": "superseded",
+      "reported_successors": [
+        "upstream #1045",
+        "upstream #1124"
+      ],
+      "current_equivalence": "unverified",
+      "action": "verify_successor_behavior_not_replay",
+      "baseline_ref": "main",
+      "baseline_head": "fc28377d34ad10c7e194625036d7e1ea2d7a1781",
+      "candidate_ref": "fix/acpx-1005-preserve-config-values",
+      "candidate_ref_status": "available",
+      "candidate_head": "613e95c641a623d51710b8ee7b3ad954b3ae66b4",
+      "merge_base": "48c1615057ae43893f80868f81cd3ee0445eb0ae",
+      "comparison": {
+        "status": "diverged",
+        "ahead_by": 2,
+        "behind_by": 186,
+        "total_commits": 2,
+        "changed_file_count": 19
+      },
+      "patch_identity": {
+        "status": "available",
+        "algorithm": "SHA-256",
+        "digest": "999e9e6fc178ae360b7dba9cc0d8ee331990a6bea817c98fd1a34539a03793b9",
+        "canonicalization": "GitHub compare patch text, files sorted by filename, each prefixed with --- <filename> and joined by LF",
+        "source_compare": "fc28377d34ad10c7e194625036d7e1ea2d7a1781...613e95c641a623d51710b8ee7b3ad954b3ae66b4"
+      },
+      "dependency_context": {
+        "manifest_files": [
+          "package.json",
+          "pnpm-lock.yaml",
+          "pnpm-workspace.yaml"
+        ],
+        "runtime": "Node >=22.13.0; pnpm 11.29.1",
+        "new_dependency_declarations_in_candidate": false,
+        "status": "current-main-declared-and-lockfile-backed"
+      }
+    },
+    {
+      "priority": 2,
+      "repository": "Footloose9/acpx",
+      "candidate": "SDK 2.7.0",
+      "historical_disposition": "superseded",
+      "reported_successors": [
+        "upstream #1045",
+        "upstream #1124"
+      ],
+      "current_equivalence": "unverified",
+      "action": "verify_successor_behavior_not_replay",
+      "baseline_ref": "main",
+      "baseline_head": "fc28377d34ad10c7e194625036d7e1ea2d7a1781",
+      "candidate_ref": null,
+      "candidate_ref_status": "historical-label-only",
+      "candidate_head": null,
+      "merge_base": null,
+      "comparison": null,
+      "patch_identity": {
+        "status": "unavailable",
+        "reason": "No public branch or commit ref matched this historical label during live resolution."
+      },
+      "dependency_context": {
+        "manifest_files": [
+          "package.json",
+          "pnpm-lock.yaml",
+          "pnpm-workspace.yaml"
+        ],
+        "runtime": "Node >=22.13.0; pnpm 11.29.1",
+        "new_dependency_declarations_in_candidate": null,
+        "status": "candidate-specific dependency diff unavailable"
+      }
+    },
+    {
+      "priority": 3,
+      "repository": "Footloose9/acpx",
+      "candidate": "development-f97df933f4",
+      "historical_disposition": "superseded",
+      "reported_successors": [
+        "upstream #1045",
+        "upstream #1124"
+      ],
+      "current_equivalence": "unverified",
+      "action": "verify_successor_behavior_not_replay",
+      "baseline_ref": "main",
+      "baseline_head": "fc28377d34ad10c7e194625036d7e1ea2d7a1781",
+      "candidate_ref": null,
+      "candidate_ref_status": "historical-label-only",
+      "candidate_head": null,
+      "merge_base": null,
+      "comparison": null,
+      "patch_identity": {
+        "status": "unavailable",
+        "reason": "No public branch or commit ref matched this historical label during live resolution."
+      },
+      "dependency_context": {
+        "manifest_files": [
+          "package.json",
+          "pnpm-lock.yaml",
+          "pnpm-workspace.yaml"
+        ],
+        "runtime": "Node >=22.13.0; pnpm 11.29.1",
+        "new_dependency_declarations_in_candidate": null,
+        "status": "candidate-specific dependency diff unavailable"
+      }
+    },
+    {
+      "priority": 4,
+      "repository": "Footloose9/acpx",
+      "candidate": "production-a22bb93b48",
+      "historical_disposition": "superseded",
+      "reported_successors": [
+        "upstream #1045",
+        "upstream #1124"
+      ],
+      "current_equivalence": "unverified",
+      "action": "verify_successor_behavior_not_replay",
+      "baseline_ref": "main",
+      "baseline_head": "fc28377d34ad10c7e194625036d7e1ea2d7a1781",
+      "candidate_ref": null,
+      "candidate_ref_status": "historical-label-only",
+      "candidate_head": null,
+      "merge_base": null,
+      "comparison": null,
+      "patch_identity": {
+        "status": "unavailable",
+        "reason": "No public branch or commit ref matched this historical label during live resolution."
+      },
+      "dependency_context": {
+        "manifest_files": [
+          "package.json",
+          "pnpm-lock.yaml",
+          "pnpm-workspace.yaml"
+        ],
+        "runtime": "Node >=22.13.0; pnpm 11.29.1",
+        "new_dependency_declarations_in_candidate": null,
+        "status": "candidate-specific dependency diff unavailable"
+      }
+    },
+    {
+      "priority": 5,
+      "repository": "Footloose9/agent-conformance-lab",
+      "candidate": "docs/agent-conformance-mission",
+      "historical_disposition": "integrated",
+      "pr": 3,
+      "merge_sha": "9948259c756f49ecb8b088739ec159ac4a462440",
+      "merge_verified": true,
+      "current_equivalence": "unverified",
+      "action": "verify_current_retention_not_replay",
+      "baseline_ref": "main",
+      "baseline_head": "b5d4c1a2a838c4465cef23f6144a4adca4f1c332",
+      "candidate_ref": "docs/agent-conformance-mission",
+      "candidate_ref_status": "available",
+      "candidate_head": "95697c81edb7f56638d2e801ea21ec3ccf98b5b0",
+      "merge_base": "95697c81edb7f56638d2e801ea21ec3ccf98b5b0",
+      "comparison": {
+        "status": "behind",
+        "ahead_by": 0,
+        "behind_by": 879,
+        "total_commits": 0,
+        "changed_file_count": 0
+      },
+      "patch_identity": {
+        "status": "not_applicable",
+        "reason": "Candidate head is an ancestor of current main; no unique patch remains to apply."
+      },
+      "dependency_context": {
+        "manifest_files": [
+          "federation-capabilities.json",
+          "registry/federation-dependencies-v1.json"
+        ],
+        "runtime": "Python 3 standard library core; harness npm dev surface separately lockfile-backed",
+        "new_dependency_declarations_in_candidate": false,
+        "status": "current-main-declared-and-validated"
+      }
+    },
+    {
+      "priority": 6,
+      "repository": "Footloose9/agent-conformance-lab",
+      "candidate": "feat/public-research-website-r001",
+      "historical_disposition": "integrated",
+      "pr": 4,
+      "merge_sha": "4b30677f6e1d8f5480cbc830cfcc93382162f84b",
+      "merge_verified": true,
+      "current_equivalence": "unverified",
+      "action": "verify_current_retention_not_replay",
+      "baseline_ref": "main",
+      "baseline_head": "b5d4c1a2a838c4465cef23f6144a4adca4f1c332",
+      "candidate_ref": "feat/public-research-website-r001",
+      "candidate_ref_status": "available",
+      "candidate_head": "a3a683a0040084c5ae8f8471a2bcd26b41875bdc",
+      "merge_base": "a3a683a0040084c5ae8f8471a2bcd26b41875bdc",
+      "comparison": {
+        "status": "behind",
+        "ahead_by": 0,
+        "behind_by": 881,
+        "total_commits": 0,
+        "changed_file_count": 0
+      },
+      "patch_identity": {
+        "status": "not_applicable",
+        "reason": "Candidate head is an ancestor of current main; no unique patch remains to apply."
+      },
+      "dependency_context": {
+        "manifest_files": [
+          "federation-capabilities.json",
+          "registry/federation-dependencies-v1.json"
+        ],
+        "runtime": "Python 3 standard library core; harness npm dev surface separately lockfile-backed",
+        "new_dependency_declarations_in_candidate": false,
+        "status": "current-main-declared-and-validated"
+      }
+    },
+    {
+      "priority": 7,
+      "repository": "Footloose9/pro-se-legal-assistant",
+      "candidate": "research/r011-temporal-source-lineage",
+      "historical_disposition": "integrated",
+      "pr": 20,
+      "merge_sha": "fb0a22b26d5fb1397869b338fb0a5ba895dca458",
+      "merge_verified": true,
+      "current_equivalence": "unverified",
+      "action": "verify_current_retention_not_replay",
+      "baseline_ref": "main",
+      "baseline_head": "b0ea65ee377ac6c2105787a512a0be3719b93b88",
+      "candidate_ref": "research/r011-temporal-source-lineage",
+      "candidate_ref_status": "available",
+      "candidate_head": "adabc05ba041480ec255beecbbdd46129fd30e07",
+      "merge_base": "adabc05ba041480ec255beecbbdd46129fd30e07",
+      "comparison": {
+        "status": "behind",
+        "ahead_by": 0,
+        "behind_by": 44,
+        "total_commits": 0,
+        "changed_file_count": 0
+      },
+      "patch_identity": {
+        "status": "not_applicable",
+        "reason": "Candidate head is an ancestor of current main; no unique patch remains to apply."
+      },
+      "dependency_context": {
+        "manifest_files": [],
+        "runtime": "Node syntax tests and Ruby workflow syntax checks; no package manifest declared",
+        "new_dependency_declarations_in_candidate": false,
+        "status": "no_external_package_dependency_declared"
+      }
+    }
+  ]
+}
