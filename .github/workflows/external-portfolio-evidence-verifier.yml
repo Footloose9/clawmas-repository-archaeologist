@@ -26,7 +26,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Footloose9/agent-conformance-lab
-          ref: ae34544564f2a7d8d02e7c3f14dcee79c2655fd5
+          ref: a5f26e4d28b891a402a71d8ecf7d973a113dc670
           path: agent-conformance-lab
           fetch-depth: 1
           persist-credentials: false
@@ -34,7 +34,7 @@ jobs:
       - name: Confirm pinned Agent revision is current main
         id: confirm_agent_revision
         env:
-          PINNED_AGENT_REF: ae34544564f2a7d8d02e7c3f14dcee79c2655fd5
+          PINNED_AGENT_REF: a5f26e4d28b891a402a71d8ecf7d973a113dc670
         run: |
           set -euo pipefail
           live_ref="$(git ls-remote https://github.com/Footloose9/agent-conformance-lab.git refs/heads/main | awk '{print $1}')"
@@ -79,7 +79,7 @@ jobs:
           receipt = {
               "schema": "portfolio-external-verification-receipt.v1",
               "verified_repository": "Footloose9/agent-conformance-lab",
-              "verified_commit": "ae34544564f2a7d8d02e7c3f14dcee79c2655fd5",
+              "verified_commit": "a5f26e4d28b891a402a71d8ecf7d973a113dc670",
               "verifier_repository": "Footloose9/clawmas-repository-archaeologist",
               "runner": "GitHub Actions",
               "workflow": "External portfolio evidence verifier",
