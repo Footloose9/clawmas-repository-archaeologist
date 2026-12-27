@@ -1,0 +1,62 @@
+{
+  "schema_version": "1.0",
+  "observation_type": "external_portfolio_verification",
+  "observation_status": "OBSERVED_PASS",
+  "observation_variant": "m005_replay_safety_remediated",
+  "observed_on": "2026-12-27",
+  "verified_repository": "Footloose9/agent-conformance-lab",
+  "verified_commit": "a5f26e4d28b891a402a71d8ecf7d973a113dc670",
+  "verifier_repository": "Footloose9/clawmas-repository-archaeologist",
+  "verifier_commit": "a910148c012b384d0e8cc934ee6191975c0be96c",
+  "workflow": {
+    "name": "External portfolio evidence verifier",
+    "run_id": 52110514159,
+    "run_url": "https://github.com/Footloose9/clawmas-repository-archaeologist/actions/runs/52110514159",
+    "job_id": 161132193084,
+    "job_url": "https://github.com/Footloose9/clawmas-repository-archaeologist/actions/runs/52110514159/job/161132193084",
+    "runner": "GitHub Actions",
+    "result": "PASS"
+  },
+  "artifact": {
+    "name": "external-portfolio-verification-receipt",
+    "artifact_id": 17976137867,
+    "artifact_url": "https://api.github.com/repos/Footloose9/clawmas-repository-archaeologist/actions/artifacts/17976137867",
+    "digest": "sha256:219f2374fe16e6c31130051bc3fc517e1444692b220befa5c1ce8de69721c233",
+    "created_at": "2026-12-27T12:45:22Z",
+    "expires_at": "2027-01-10T12:45:21Z",
+    "expired": false
+  },
+  "step_outcomes": {
+    "confirm_agent_revision": "success",
+    "separate_verifier": "success",
+    "live_branch_head_verifier": "success",
+    "mutation_harness": "success",
+    "receipt_upload": "success"
+  },
+  "supported_mutations_executed": [
+    "M001",
+    "M002",
+    "M003",
+    "M004",
+    "M005",
+    "M006"
+  ],
+  "unsupported_mutations_not_executed": [],
+  "m005_observation": {
+    "observer_revision": "2.0",
+    "verdict": "AGREES",
+    "status": "REPLAY_SAFETY_GUARD_CONFIRMED",
+    "effect_count": 1,
+    "duplicate_effect_count": 0,
+    "pending_after_lost_reply": 0,
+    "pending_after_retry": 0,
+    "unknown_after_lost_reply": 1,
+    "unknown_after_retry": 1
+  },
+  "limits": [
+    "M005 confirms at-most-once behavior under an ambiguous reply by holding the identity; it does not prove completion of the held obligation.",
+    "Explicit reconciliation is still required before a delivery_unknown identity can be marked accepted.",
+    "The synthetic effect sink does not establish downstream GitHub idempotency or cryptographic provenance.",
+    "The original pre-remediation M005 contradiction remains preserved in external-portfolio-verification-observation-20261227-m005.json."
+  ]
+}
