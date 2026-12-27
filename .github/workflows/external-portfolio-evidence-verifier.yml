@@ -26,7 +26,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Footloose9/agent-conformance-lab
-          ref: 79d39c1ff5fe69effdb6b9883d6ff63a275a36d6
+          ref: 02afd1cd9006afbd1228190b0568b39cee8c8eeb
           path: agent-conformance-lab
           fetch-depth: 1
           persist-credentials: false
@@ -35,9 +35,13 @@ jobs:
         working-directory: agent-conformance-lab
         run: python3 tools/independent_verify_portfolio_evidence_matrix.py
 
+      - name: Run live branch head verifier
+        working-directory: agent-conformance-lab
+        run: python3 tools/verify_live_branch_heads.py
+
       - name: Execute supported mutation fixtures
         working-directory: agent-conformance-lab
-        run: python3 tools/execute_portfolio_evidence_mutations.py
+        run: python3 tools/execute_portfolio_evidence_mutations.py --live-head-manifest portfolio-ledger/portfolio-live-branch-heads-20261227.json
 
       - name: Write external verification receipt
         run: |
@@ -51,14 +55,14 @@ jobs:
           receipt = {
               "schema": "portfolio-external-verification-receipt.v1",
               "verified_repository": "Footloose9/agent-conformance-lab",
-              "verified_commit": "79d39c1ff5fe69effdb6b9883d6ff63a275a36d6",
+              "verified_commit": "02afd1cd9006afbd1228190b0568b39cee8c8eeb",
               "verifier_repository": "Footloose9/clawmas-repository-archaeologist",
               "runner": "GitHub Actions",
               "workflow": "External portfolio evidence verifier",
               "run_id": os.environ["GITHUB_RUN_ID"],
               "workflow_sha": os.environ["GITHUB_SHA"],
-              "supported_mutations_executed": ["M002", "M003", "M004"],
-              "unsupported_mutations_not_executed": ["M001", "M005", "M006"],
+              "supported_mutations_executed": ["M001", "M002", "M003", "M004"],
+              "unsupported_mutations_not_executed": ["M005", "M006"],
               "result": "PASS",
           }
           with open(sys.argv[1], "w", encoding="utf-8") as handle:
