@@ -26,7 +26,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Footloose9/agent-conformance-lab
-          ref: 3c1de84d4b142b23507396f86f908b7134d10564
+          ref: ae34544564f2a7d8d02e7c3f14dcee79c2655fd5
           path: agent-conformance-lab
           fetch-depth: 1
           persist-credentials: false
@@ -34,7 +34,7 @@ jobs:
       - name: Confirm pinned Agent revision is current main
         id: confirm_agent_revision
         env:
-          PINNED_AGENT_REF: 3c1de84d4b142b23507396f86f908b7134d10564
+          PINNED_AGENT_REF: ae34544564f2a7d8d02e7c3f14dcee79c2655fd5
         run: |
           set -euo pipefail
           live_ref="$(git ls-remote https://github.com/Footloose9/agent-conformance-lab.git refs/heads/main | awk '{print $1}')"
@@ -79,15 +79,15 @@ jobs:
           receipt = {
               "schema": "portfolio-external-verification-receipt.v1",
               "verified_repository": "Footloose9/agent-conformance-lab",
-              "verified_commit": "3c1de84d4b142b23507396f86f908b7134d10564",
+              "verified_commit": "ae34544564f2a7d8d02e7c3f14dcee79c2655fd5",
               "verifier_repository": "Footloose9/clawmas-repository-archaeologist",
               "runner": "GitHub Actions",
               "workflow": "External portfolio evidence verifier",
               "run_id": os.environ["GITHUB_RUN_ID"],
               "workflow_sha": os.environ["GITHUB_SHA"],
               "step_outcomes": outcomes,
-              "supported_mutations_executed": ["M001", "M002", "M003", "M004", "M005"],
-              "unsupported_mutations_not_executed": ["M006"],
+              "supported_mutations_executed": ["M001", "M002", "M003", "M004", "M005", "M006"],
+              "unsupported_mutations_not_executed": [],
               "result": "PASS" if all(value == "success" for value in outcomes.values()) else "FAIL",
           }
           with open(sys.argv[1], "w", encoding="utf-8") as handle:
