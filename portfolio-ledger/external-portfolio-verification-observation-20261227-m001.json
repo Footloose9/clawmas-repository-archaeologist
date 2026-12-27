@@ -1,0 +1,50 @@
+{
+  "schema_version": "1.0",
+  "observation_type": "external_portfolio_verification",
+  "observation_status": "OBSERVED_PASS",
+  "observed_on": "2026-12-27",
+  "verified_repository": "Footloose9/agent-conformance-lab",
+  "verified_commit": "2670cc5704e726c726e77eb4fcdb328eb752a9c3",
+  "verifier_repository": "Footloose9/clawmas-repository-archaeologist",
+  "verifier_commit": "b52c6c01a2e335556fe48cbde2e81087e2105170",
+  "workflow": {
+    "name": "External portfolio evidence verifier",
+    "run_id": 52106867543,
+    "run_url": "https://github.com/Footloose9/clawmas-repository-archaeologist/actions/runs/52106867543",
+    "job_id": 161120570345,
+    "job_url": "https://github.com/Footloose9/clawmas-repository-archaeologist/actions/runs/52106867543/job/161120570345",
+    "runner": "GitHub Actions",
+    "result": "PASS"
+  },
+  "artifact": {
+    "name": "external-portfolio-verification-receipt",
+    "artifact_id": 17975092136,
+    "artifact_url": "https://api.github.com/repos/Footloose9/clawmas-repository-archaeologist/actions/artifacts/17975092136",
+    "digest": "sha256:71d52b54443d85aa42e2179d8fbe2b7a6a7b0ad7787f09a77194d14e810e6167",
+    "created_at": "2026-12-27T12:14:26Z",
+    "expires_at": "2027-01-10T12:14:25Z",
+    "expired": false
+  },
+  "step_outcomes": {
+    "confirm_agent_revision": "success",
+    "separate_verifier": "success",
+    "live_branch_head_verifier": "success",
+    "mutation_harness": "success",
+    "receipt_upload": "success"
+  },
+  "supported_mutations_executed": [
+    "M001",
+    "M002",
+    "M003",
+    "M004"
+  ],
+  "unsupported_mutations_not_executed": [
+    "M005",
+    "M006"
+  ],
+  "limits": [
+    "This observation proves the named workflow run and receipt outcome; it does not prove M005 runtime-effect behavior.",
+    "This observation does not prove M006 runner-registry qualification.",
+    "Rights, deployment, authorization, and cryptographic identity remain separate claims."
+  ]
+}
