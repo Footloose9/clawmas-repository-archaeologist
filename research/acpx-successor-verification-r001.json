@@ -1,0 +1,213 @@
+{
+  "schema": "repository-archaeologist.acpx-successor-verification.v1",
+  "resolved_on": "2026-12-26 America/New_York",
+  "subject": {
+    "fork_repository": "Footloose9/acpx",
+    "fork_head": "fc28377d34ad10c7e194625036d7e1ea2d7a1781",
+    "upstream_repository": "openclaw/acpx",
+    "upstream_head": "8abf89b66e757bc1f7a89cfbbaed7e31c57d0a1b"
+  },
+  "historical_candidate": {
+    "branch": "fix/acpx-1005-preserve-config-values",
+    "candidate_head": "613e95c641a623d51710b8ee7b3ad954b3ae66b4",
+    "merge_base": "48c1615057ae43893f80868f81cd3ee0445eb0ae",
+    "relation_to_current_main": {
+      "status": "diverged",
+      "ahead_by": 2,
+      "behind_by": 186,
+      "total_commits": 2,
+      "changed_file_count": 19
+    },
+    "patch_identity": "sha256:999e9e6fc178ae360b7dba9cc0d8ee331990a6bea817c98fd1a34539a03793b9"
+  },
+  "successor_prs": [
+    {
+      "repository": "openclaw/acpx",
+      "number": 1045,
+      "title": "fix(cli): send a non-model set value unchanged",
+      "merge_commit": "3b4282d2b8776f1f24474482c6fb65d34b61a768",
+      "changed_file_count": 7
+    },
+    {
+      "repository": "openclaw/acpx",
+      "number": 1124,
+      "title": "fix(cli): normalize a padded model selector where the model metadata lives",
+      "merge_commit": "a8f638a10014787c058e63376a65829e53e6d12e",
+      "changed_file_count": 14
+    }
+  ],
+  "source_equivalence": {
+    "union_changed_file_count": 19,
+    "exact_fork_upstream_blob_matches": 18,
+    "non_behavioral_blob_mismatches": [
+      "CHANGELOG.md"
+    ],
+    "behavioral_and_regression_files_exact": 18,
+    "files": [
+      {
+        "path": "CHANGELOG.md",
+        "fork_blob": "31e66c78034be38985d343d7e2a39c413b78463c",
+        "upstream_blob": "56141fc6538d85fce106b06ae97efdbfce1a4c0c",
+        "equal": false,
+        "behavioral": false
+      },
+      {
+        "path": "src/cli/command-handlers.ts",
+        "fork_blob": "3fb8ae56fb27313986d7a6eb8f1d36c4de65c606",
+        "upstream_blob": "3fb8ae56fb27313986d7a6eb8f1d36c4de65c606",
+        "equal": true,
+        "behavioral": true
+      },
+      {
+        "path": "src/cli/command-registration.ts",
+        "fork_blob": "cf076e2099ba4b6f5187b3475fe2b13a74384482",
+        "upstream_blob": "cf076e2099ba4b6f5187b3475fe2b13a74384482",
+        "equal": true,
+        "behavioral": true
+      },
+      {
+        "path": "src/cli/flags.ts",
+        "fork_blob": "b92acd5b6e99baeb09f729f65c33cd64997018ba",
+        "upstream_blob": "b92acd5b6e99baeb09f729f65c33cd64997018ba",
+        "equal": true,
+        "behavioral": true
+      },
+      {
+        "path": "test/cli-flags.test.ts",
+        "fork_blob": "9f285ffa9bc10f679bb0148edb6a0e082a46bc1f",
+        "upstream_blob": "9f285ffa9bc10f679bb0148edb6a0e082a46bc1f",
+        "equal": true,
+        "behavioral": true
+      },
+      {
+        "path": "test/cli.test.ts",
+        "fork_blob": "4aba1357ca01f3c03745a814e67a00e60923b4b9",
+        "upstream_blob": "4aba1357ca01f3c03745a814e67a00e60923b4b9",
+        "equal": true,
+        "behavioral": true
+      },
+      {
+        "path": "test/model-support.test.ts",
+        "fork_blob": "094a526938261a36f4223bd57f1cbbcdf7f2755c",
+        "upstream_blob": "094a526938261a36f4223bd57f1cbbcdf7f2755c",
+        "equal": true,
+        "behavioral": true
+      },
+      {
+        "path": "src/acp/client.ts",
+        "fork_blob": "757e282506009656c5967246082d1a515827e86e",
+        "upstream_blob": "757e282506009656c5967246082d1a515827e86e",
+        "equal": true,
+        "behavioral": true
+      },
+      {
+        "path": "src/acp/model-support.ts",
+        "fork_blob": "0f201ec806f742e771f79f1dadf7e47841617fe1",
+        "upstream_blob": "0f201ec806f742e771f79f1dadf7e47841617fe1",
+        "equal": true,
+        "behavioral": true
+      },
+      {
+        "path": "src/session/execution/contracts.ts",
+        "fork_blob": "f1b73c6dcbc1635a4d8842229e1f1e210d9f10f4",
+        "upstream_blob": "f1b73c6dcbc1635a4d8842229e1f1e210d9f10f4",
+        "equal": true,
+        "behavioral": true
+      },
+      {
+        "path": "src/session/execution/owned-controls.ts",
+        "fork_blob": "03d326001cee892dfe0d5fc3e4e356751b894a68",
+        "upstream_blob": "03d326001cee892dfe0d5fc3e4e356751b894a68",
+        "equal": true,
+        "behavioral": true
+      },
+      {
+        "path": "src/session/execution/prompt-runner.ts",
+        "fork_blob": "e8a2fbf877fa9fcdb59324b97c4866e90325143d",
+        "upstream_blob": "e8a2fbf877fa9fcdb59324b97c4866e90325143d",
+        "equal": true,
+        "behavioral": true
+      },
+      {
+        "path": "src/session/execution/queue-owner-runtime.ts",
+        "fork_blob": "880bc6ce3c473d027754d4638f990326ff08dce1",
+        "upstream_blob": "880bc6ce3c473d027754d4638f990326ff08dce1",
+        "equal": true,
+        "behavioral": true
+      },
+      {
+        "path": "src/session/execution/session-control.ts",
+        "fork_blob": "452a419e415b0d961a34c5cfaf62255784672864",
+        "upstream_blob": "452a419e415b0d961a34c5cfaf62255784672864",
+        "equal": true,
+        "behavioral": true
+      },
+      {
+        "path": "src/session/queue/control-admission.ts",
+        "fork_blob": "08f23f338b329c211c55df7363916780bfca39a1",
+        "upstream_blob": "08f23f338b329c211c55df7363916780bfca39a1",
+        "equal": true,
+        "behavioral": true
+      },
+      {
+        "path": "src/session/queue/ipc-server.ts",
+        "fork_blob": "4fc8f192c38b8b96a38f9094c0a3905b35875fcd",
+        "upstream_blob": "4fc8f192c38b8b96a38f9094c0a3905b35875fcd",
+        "equal": true,
+        "behavioral": true
+      },
+      {
+        "path": "src/session/queue/ipc.ts",
+        "fork_blob": "1b74ce5a08da4fe7b37a9e2149f946f0d86515ff",
+        "upstream_blob": "1b74ce5a08da4fe7b37a9e2149f946f0d86515ff",
+        "equal": true,
+        "behavioral": true
+      },
+      {
+        "path": "src/session/queue/messages.ts",
+        "fork_blob": "fbca42369c1eaecf86953cfc6ecae893a03be85f",
+        "upstream_blob": "fbca42369c1eaecf86953cfc6ecae893a03be85f",
+        "equal": true,
+        "behavioral": true
+      },
+      {
+        "path": "test/queue-owner-controls.test.ts",
+        "fork_blob": "04756de0b59d8ffecf0acec03b24ae4a0c4c5fea",
+        "upstream_blob": "04756de0b59d8ffecf0acec03b24ae4a0c4c5fea",
+        "equal": true,
+        "behavioral": true
+      }
+    ]
+  },
+  "dependencies": {
+    "manifest_files": [
+      {
+        "path": "package.json",
+        "blob": "435bb01fddf5d79b155321f6a8a47c7ab0044e8b"
+      },
+      {
+        "path": "pnpm-lock.yaml",
+        "blob": "f1a9b7a3b66762629678adb69a36616b0a89be9b"
+      },
+      {
+        "path": "pnpm-workspace.yaml",
+        "blob": "6fd85f339962bbd5c610d12972669020c06127cc"
+      }
+    ],
+    "runtime": "Node >=22.13.0; pnpm 11.29.1",
+    "candidate_changed_dependency_manifests": false,
+    "lockfile_status": "present-and-used-by-hosted-CI"
+  },
+  "execution_evidence": {
+    "current_fork_ci_run_id": 52042793495,
+    "current_fork_ci_conclusion": "success",
+    "live_agent_execution_performed": false,
+    "verification_level": "source-blob-identity-plus-native-CI"
+  },
+  "conclusion": {
+    "status": "no_replay_required",
+    "classification": "successor_behavior_present_in_current_fork",
+    "basis": "All code and regression-test files changed by the two merged upstream successor PRs are byte-identical in the current fork; only the changelog differs.",
+    "limitation": "This proves source equivalence at the reviewed heads and a green repository CI run, not live behavior against a real ACP agent."
+  }
+}
