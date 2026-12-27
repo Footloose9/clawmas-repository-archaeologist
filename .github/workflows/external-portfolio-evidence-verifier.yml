@@ -1,0 +1,76 @@
+name: External portfolio evidence verifier
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/external-portfolio-evidence-verifier.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  external-verifier:
+    name: external-verifier
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out RaRa
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Check out pinned Agent Conformance Lab
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Footloose9/agent-conformance-lab
+          ref: 79d39c1ff5fe69effdb6b9883d6ff63a275a36d6
+          path: agent-conformance-lab
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Run separate verifier
+        working-directory: agent-conformance-lab
+        run: python3 tools/independent_verify_portfolio_evidence_matrix.py
+
+      - name: Execute supported mutation fixtures
+        working-directory: agent-conformance-lab
+        run: python3 tools/execute_portfolio_evidence_mutations.py
+
+      - name: Write external verification receipt
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/external-portfolio-verifier"
+          python3 - "$RUNNER_TEMP/external-portfolio-verifier/receipt.json" <<'PY'
+          import json
+          import os
+          import sys
+
+          receipt = {
+              "schema": "portfolio-external-verification-receipt.v1",
+              "verified_repository": "Footloose9/agent-conformance-lab",
+              "verified_commit": "79d39c1ff5fe69effdb6b9883d6ff63a275a36d6",
+              "verifier_repository": "Footloose9/clawmas-repository-archaeologist",
+              "runner": "GitHub Actions",
+              "workflow": "External portfolio evidence verifier",
+              "run_id": os.environ["GITHUB_RUN_ID"],
+              "workflow_sha": os.environ["GITHUB_SHA"],
+              "supported_mutations_executed": ["M002", "M003", "M004"],
+              "unsupported_mutations_not_executed": ["M001", "M005", "M006"],
+              "result": "PASS",
+          }
+          with open(sys.argv[1], "w", encoding="utf-8") as handle:
+              json.dump(receipt, handle, indent=2, sort_keys=True)
+              handle.write("\n")
+          PY
+
+      - name: Upload external verification receipt
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: external-portfolio-verification-receipt
+          path: ${{ runner.temp }}/external-portfolio-verifier/receipt.json
+          if-no-files-found: error
+          retention-days: 14
