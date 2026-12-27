@@ -26,24 +26,42 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Footloose9/agent-conformance-lab
-          ref: 02afd1cd9006afbd1228190b0568b39cee8c8eeb
+          ref: 2670cc5704e726c726e77eb4fcdb328eb752a9c3
           path: agent-conformance-lab
           fetch-depth: 1
           persist-credentials: false
 
+      - name: Confirm pinned Agent revision is current main
+        id: confirm_agent_revision
+        env:
+          PINNED_AGENT_REF: 2670cc5704e726c726e77eb4fcdb328eb752a9c3
+        run: |
+          set -euo pipefail
+          live_ref="$(git ls-remote https://github.com/Footloose9/agent-conformance-lab.git refs/heads/main | awk '{print $1}')"
+          test "$live_ref" = "$PINNED_AGENT_REF"
+
       - name: Run separate verifier
+        id: separate_verifier
         working-directory: agent-conformance-lab
         run: python3 tools/independent_verify_portfolio_evidence_matrix.py
 
       - name: Run live branch head verifier
+        id: live_branch_head_verifier
         working-directory: agent-conformance-lab
         run: python3 tools/verify_live_branch_heads.py
 
       - name: Execute supported mutation fixtures
+        id: mutation_harness
         working-directory: agent-conformance-lab
         run: python3 tools/execute_portfolio_evidence_mutations.py --live-head-manifest portfolio-ledger/portfolio-live-branch-heads-20261227.json
 
       - name: Write external verification receipt
+        if: always()
+        env:
+          CONFIRM_AGENT_OUTCOME: ${{ steps.confirm_agent_revision.outcome }}
+          SEPARATE_VERIFIER_OUTCOME: ${{ steps.separate_verifier.outcome }}
+          LIVE_VERIFIER_OUTCOME: ${{ steps.live_branch_head_verifier.outcome }}
+          MUTATION_HARNESS_OUTCOME: ${{ steps.mutation_harness.outcome }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/external-portfolio-verifier"
@@ -52,18 +70,25 @@ jobs:
           import os
           import sys
 
+          outcomes = {
+              "confirm_agent_revision": os.environ["CONFIRM_AGENT_OUTCOME"],
+              "separate_verifier": os.environ["SEPARATE_VERIFIER_OUTCOME"],
+              "live_branch_head_verifier": os.environ["LIVE_VERIFIER_OUTCOME"],
+              "mutation_harness": os.environ["MUTATION_HARNESS_OUTCOME"],
+          }
           receipt = {
               "schema": "portfolio-external-verification-receipt.v1",
               "verified_repository": "Footloose9/agent-conformance-lab",
-              "verified_commit": "02afd1cd9006afbd1228190b0568b39cee8c8eeb",
+              "verified_commit": "2670cc5704e726c726e77eb4fcdb328eb752a9c3",
               "verifier_repository": "Footloose9/clawmas-repository-archaeologist",
               "runner": "GitHub Actions",
               "workflow": "External portfolio evidence verifier",
               "run_id": os.environ["GITHUB_RUN_ID"],
               "workflow_sha": os.environ["GITHUB_SHA"],
+              "step_outcomes": outcomes,
               "supported_mutations_executed": ["M001", "M002", "M003", "M004"],
               "unsupported_mutations_not_executed": ["M005", "M006"],
-              "result": "PASS",
+              "result": "PASS" if all(value == "success" for value in outcomes.values()) else "FAIL",
           }
           with open(sys.argv[1], "w", encoding="utf-8") as handle:
               json.dump(receipt, handle, indent=2, sort_keys=True)
