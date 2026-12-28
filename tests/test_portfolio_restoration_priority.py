@@ -21,3 +21,18 @@ class PortfolioRestorationPriorityTests(unittest.TestCase):
         document["candidates"][0]["candidate_head"] = "not-a-sha"
         with self.assertRaises(ValueError):
             validate(document)
+
+
+    def test_validator_rejects_current_head_drift(self):
+        path = Path(__file__).parents[1] / "research" / "portfolio-restoration-priority-r001.json"
+        document = json.loads(path.read_text(encoding="utf-8"))
+        document["current_reconciliation"]["current_heads"]["Footloose9/acpx"] = "0" * 40
+        with self.assertRaises(ValueError):
+            validate(document)
+
+    def test_validator_rejects_replay_disposition(self):
+        path = Path(__file__).parents[1] / "research" / "portfolio-restoration-priority-r001.json"
+        document = json.loads(path.read_text(encoding="utf-8"))
+        document["current_reconciliation"]["candidates"][0]["disposition"] = "restoration_candidate"
+        with self.assertRaises(ValueError):
+            validate(document)
