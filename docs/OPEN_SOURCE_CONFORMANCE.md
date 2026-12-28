@@ -2,6 +2,10 @@
 
 Status: working repository declaration; not a qualification of an agent, sandbox, or competition submission.
 
+Reviewed default branch: `main`
+Reviewed commit: `76e0aeb10cf422d7ed98a3d021bb5c50a5183264`
+Reviewed workflow: `.github/workflows/ci.yml` at the reviewed commit
+
 This repository adopts the [Open Source Conformance Standard](https://github.com/Footloose9/agent-conformance-lab/blob/main/docs/OPEN_SOURCE_CONFORMANCE_STANDARD.md) for read-only Git archaeology, evidence-grade fingerprints, and branch-history analysis.
 
 ## Repository identity and scope
@@ -17,16 +21,43 @@ The repository itself does not constitute:
 - proof that a same-name file is the same artifact;
 - proof that an exact duplicate should be removed.
 
+## Exact command and test boundary
+
+The reviewed core test command is:
+
+```text
+python -m unittest discover -s tests -v
+```
+
+The CI workflow also installs the package, checks the `ra` console entry
+point, builds the synthetic branch challenge, runs the evidence census, and
+validates the resulting JSON shape. The synthetic fixture and tests are
+evidence about this declared implementation and fixture only; they are not a
+blind holdout or a qualification of every arbitrary repository, agent
+environment, or OpenShell policy.
+
+The public command surface includes `ra analyze`, `ra dossier`, `ra verify`,
+`ra restore`, `ra gate`, `ra series`, `ra synthesize`, `ra portfolio`,
+`ra report`, and `ra stress`. Analysis and restoration commands write only
+to an explicitly supplied output path; restoration output is a proposal and
+does not apply a patch to the examined source.
+
 ## Read-only behavior contract
 
 The baseline tool must:
 
 - invoke only declared read-only Git operations against the examined repository;
-- avoid executing repository content;
+- not intentionally interpret repository files as instructions or run project code;
 - avoid modifying the examined Git worktree, index, refs, objects, or configuration;
 - keep any report output separately authorized from the examined repository;
 - preserve the examined baseline, source revision, and command result;
 - report blocked, failed, incomplete, and unavailable operations rather than silently substituting results.
+
+This is not a sandbox guarantee. Git may invoke repository-configured
+filters or hooks during checkout or diff, and the tool does not drop
+privileges. The baseline claim is that RaRa does not intentionally interpret
+repository content as agent instructions or run project code; qualification
+must keep the Git host-execution boundary visible.
 
 Any future write-capable integration requires a separate explicit contract, authorization boundary, and review. It must not be inferred from the baseline tool.
 
@@ -102,6 +133,16 @@ Security issues should follow [SECURITY.md](../SECURITY.md). Any unauthorized wr
 Contributors should identify whether a change concerns Git command selection, fingerprinting, ancestry analysis, fixture generation, report serialization, an execution adapter, or documentation. Claims about safety or qualification require an exact commit, reproduction procedure, expected result, and observed result.
 
 The project remains independent until an external integration is demonstrably accepted through its own review process.
+
+## Review receipt
+
+This declaration is source-bound to the reviewed commit above. The reviewed
+public surfaces are `README.md`, `CONTRIBUTING.md`, `SECURITY.md`,
+`.github/workflows/ci.yml`, the validator, the portfolio restoration
+register, and the associated tests. Subsequent changes require renewed review.
+A passing workflow proves completion of its configured checks; it does not
+establish independent human approval, authorship, legal ownership, or
+production readiness.
 
 ## Current limitations
 
