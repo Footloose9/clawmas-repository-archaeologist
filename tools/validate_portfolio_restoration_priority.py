@@ -65,6 +65,7 @@ def validate(document: dict) -> dict:
         dependency = row.get("dependency_context")
         if not isinstance(dependency, dict) or "status" not in dependency:
             raise ValueError("dependency context is required")
+    current_result = _validate_current_reconciliation(document, candidates)
     return {
         "schema": document["schema"],
         "status": "verified",
@@ -75,8 +76,109 @@ def validate(document: dict) -> dict:
         "unresolved_historical_labels": sum(
             row["candidate_ref_status"] == "historical-label-only" for row in candidates
         ),
+        **current_result,
     }
 
+
+
+def _validate_current_reconciliation(document: dict, historical_candidates: list[dict]) -> dict:
+    """Validate the current-head addendum as a closed, no-replay partition."""
+    reconciliation = document.get("current_reconciliation")
+    if not isinstance(reconciliation, dict):
+        raise ValueError("current_reconciliation is required")
+    if reconciliation.get("scope") != "public-read-only-current-head-reconciliation":
+        raise ValueError("unexpected current reconciliation scope")
+
+    current_heads = reconciliation.get("current_heads")
+    if not isinstance(current_heads, dict) or not current_heads:
+        raise ValueError("current_heads are required")
+    expected_repositories = {row.get("repository") for row in historical_candidates}
+    if set(current_heads) != expected_repositories:
+        raise ValueError("current_heads must cover exactly the historical repositories")
+    for repository, head in current_heads.items():
+        if not SHA.fullmatch(head or ""):
+            raise ValueError(f"current head must be a full SHA-1: {repository}")
+
+    historical = {
+        (row.get("repository"), row.get("candidate")): row
+        for row in historical_candidates
+    }
+    current_candidates = reconciliation.get("candidates")
+    if not isinstance(current_candidates, list):
+        raise ValueError("current reconciliation candidates are required")
+
+    seen = set()
+    for row in current_candidates:
+        if not isinstance(row, dict):
+            raise ValueError("current reconciliation candidate must be an object")
+        key = (row.get("repository"), row.get("candidate"))
+        if key in seen:
+            raise ValueError(f"duplicate current reconciliation candidate: {key}")
+        seen.add(key)
+        historical_row = historical.get(key)
+        if historical_row is None:
+            raise ValueError(f"current reconciliation candidate is not historical: {key}")
+
+        repository = row.get("repository")
+        if row.get("baseline_head") != current_heads.get(repository):
+            raise ValueError(f"candidate baseline does not match current head: {key}")
+        if not SHA.fullmatch(row.get("candidate_head") or ""):
+            raise ValueError(f"candidate head must be a full SHA-1: {key}")
+
+        comparison = row.get("comparison")
+        if not isinstance(comparison, dict):
+            raise ValueError(f"current comparison is required: {key}")
+        status = comparison.get("status")
+        if status not in {"ancestor", "diverged"}:
+            raise ValueError(f"invalid current comparison status: {key}")
+        for field in ("ahead_by", "behind_by", "total_commits", "changed_file_count"):
+            value = comparison.get(field)
+            if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+                raise ValueError(f"invalid current comparison field {field}: {key}")
+        if status == "ancestor" and (
+            comparison["ahead_by"] != 0
+            or comparison["total_commits"] != 0
+            or comparison["changed_file_count"] != 0
+        ):
+            raise ValueError(f"ancestor comparison must have no unique changes: {key}")
+
+        if row.get("current_action") not in {
+            "none_do_not_replay",
+            "none_do_not_replay_successor_resolved",
+        }:
+            raise ValueError(f"current reconciliation action must be no-replay: {key}")
+        if row.get("disposition") not in {
+            "archive_content_equivalent",
+            "successor_resolved_do_not_replay",
+        }:
+            raise ValueError(f"invalid current reconciliation disposition: {key}")
+
+    unresolved = reconciliation.get("unresolved_historical_candidates")
+    if not isinstance(unresolved, list):
+        raise ValueError("unresolved historical candidates are required")
+    unresolved_keys = set()
+    for row in unresolved:
+        if not isinstance(row, dict):
+            raise ValueError("unresolved historical candidate must be an object")
+        key = (row.get("repository"), row.get("candidate"))
+        if key in seen or key in unresolved_keys:
+            raise ValueError(f"duplicate or overlapping unresolved candidate: {key}")
+        unresolved_keys.add(key)
+        historical_row = historical.get(key)
+        if historical_row is None:
+            raise ValueError(f"unresolved candidate is not historical: {key}")
+        if historical_row.get("candidate_ref_status") != "historical-label-only":
+            raise ValueError(f"unresolved candidate must have no live ref: {key}")
+        if row.get("disposition") != "unresolved_identity_no_replay":
+            raise ValueError(f"unresolved candidate must remain no-replay: {key}")
+
+    if len(seen) + len(unresolved_keys) != len(historical_candidates):
+        raise ValueError("current reconciliation must partition every historical candidate")
+    return {
+        "current_head_count": len(current_heads),
+        "current_candidate_count": len(seen),
+        "unresolved_historical_count": len(unresolved_keys),
+    }
 
 def main() -> int:
     parser = argparse.ArgumentParser()
