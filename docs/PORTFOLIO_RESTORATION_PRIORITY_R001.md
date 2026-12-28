@@ -34,3 +34,31 @@ No dependency is imported, vendored, or hidden by this register. A future implem
 - The preservation branches and competition history remain untouched.
 
 See [portfolio-restoration-priority-r001.json](../research/portfolio-restoration-priority-r001.json) for the machine-readable register.
+
+---
+
+## R002 current-head reconciliation — 2026-12-28 America/New_York
+
+This addendum re-resolves every historical candidate against the current public default-branch head. It preserves the R001 historical identities and patch digest; it does not replay, merge, delete, or apply any candidate.
+
+| Candidate | Current baseline | Candidate ref/head | Current comparison | Disposition |
+| --- | --- | --- | --- | --- |
+| ACPX: fix/acpx-1005-preserve-config-values | main @ 2fa8c2fc5a43bc2195dfd82348f1ad7a43be7d79 | branch @ 613e95c641a623d51710b8ee7b3ad954b3ae66b4 | diverged from merge-base 48c1615057ae43893f80868f81cd3ee0445eb0ae; 2 ahead, 191 behind; 19 changed files | RESTORATION REVIEW REQUIRED. The historical branch remains public, but its old patch identity is not a current-main merge candidate. Rebase/reproduce behavior and requalify against current ACPX before any PR. |
+| Agent Conformance Lab: docs/agent-conformance-mission | main @ b5b5cf0df88312e7737c685a6b7f7272d055d3f0 | branch @ 95697c81edb7f56638d2e801ea21ec3ccf98b5b0 | ancestor; 0 ahead, 977 behind; no unique diff | ARCHIVE / RETENTION VERIFIED AT ANCESTRY LEVEL. Do not restore or replay. |
+| Agent Conformance Lab: feat/public-research-website-r001 | main @ b5b5cf0df88312e7737c685a6b7f7272d055d3f0 | branch @ a3a683a0040084c5ae8f8471a2bcd26b41875bdc | ancestor; 0 ahead, 979 behind; no unique diff | ARCHIVE / RETENTION VERIFIED AT ANCESTRY LEVEL. Do not restore or replay. |
+| Pro Se Legal Assistant: research/r011-temporal-source-lineage | main @ 8970a57db1d52cd3d5704a12c5cdaf98192d5503 | branch @ adabc05ba041480ec255beecbbdd46129fd30e07 | ancestor; 0 ahead, 50 behind; no unique diff | ARCHIVE / RETENTION VERIFIED AT ANCESTRY LEVEL. Do not restore or replay. |
+
+### R002 decision
+
+Only the ACPX historical branch still contains unique commits relative to current main, and it has materially diverged from current main. Its R001 patch digest was calculated against the historical baseline, so it is not a current-base patch digest and must not be used as merge evidence. The three integrated candidates have no unique current-main diff and therefore require no restoration action.
+
+The next eligible restoration action is a narrow, source-bound ACPX successor-behavior review. It must:
+
+- start from the current ACPX main above;
+- compare the historical branch or its reported successors without assuming equivalence;
+- preserve exact changed paths and the historical patch identity;
+- add focused regression tests for the actual behavior under review;
+- submit a normal PR with current-base hosted CI; and
+- remain subject to independent source/rights/review and post-merge verification.
+
+No branch, dependency, workflow, protection setting, merge, deletion, or publication action was taken by this reconciliation.
