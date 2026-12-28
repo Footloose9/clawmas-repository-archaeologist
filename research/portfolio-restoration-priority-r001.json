@@ -1,6 +1,6 @@
 {
   "schema": "repository-archaeologist.portfolio-restoration-priority.v1",
-  "resolved_on": "2026-12-26 America/New_York",
+  "resolved_on": "2026-12-28 America/New_York",
   "source_ledger": {
     "repository": "Footloose9/agent-conformance-lab",
     "path": "portfolio-ledger/restoration-reconciliation.json",
@@ -270,5 +270,160 @@
         "status": "no_external_package_dependency_declared"
       }
     }
-  ]
+  ],
+  "current_reconciliation": {
+    "resolved_on": "2026-12-28 America/New_York",
+    "scope": "public-read-only-current-head-reconciliation",
+    "policy": "Historical identities and patch digests are preserved. No candidate is applied by this record.",
+    "current_heads": {
+      "Footloose9/acpx": "2fa8c2fc5a43bc2195dfd82348f1ad7a43be7d79",
+      "Footloose9/agent-conformance-lab": "b5b5cf0df88312e7737c685a6b7f7272d055d3f0",
+      "Footloose9/pro-se-legal-assistant": "8970a57db1d52cd3d5704a12c5cdaf98192d5503"
+    },
+    "candidates": [
+      {
+        "priority": 1,
+        "repository": "Footloose9/acpx",
+        "candidate": "fix/acpx-1005-preserve-config-values",
+        "baseline_head": "2fa8c2fc5a43bc2195dfd82348f1ad7a43be7d79",
+        "candidate_head": "613e95c641a623d51710b8ee7b3ad954b3ae66b4",
+        "merge_base": "48c1615057ae43893f80868f81cd3ee0445eb0ae",
+        "comparison": {
+          "status": "diverged",
+          "ahead_by": 2,
+          "behind_by": 191,
+          "total_commits": 2,
+          "changed_file_count": 19
+        },
+        "historical_patch_identity": "preserved_from_r001_old_baseline",
+        "current_action": "review_successor_behavior_against_current_main",
+        "disposition": "restoration_review_required"
+      },
+      {
+        "priority": 5,
+        "repository": "Footloose9/agent-conformance-lab",
+        "candidate": "docs/agent-conformance-mission",
+        "baseline_head": "b5b5cf0df88312e7737c685a6b7f7272d055d3f0",
+        "candidate_head": "95697c81edb7f56638d2e801ea21ec3ccf98b5b0",
+        "comparison": {
+          "status": "ancestor",
+          "ahead_by": 0,
+          "behind_by": 977,
+          "total_commits": 0,
+          "changed_file_count": 0
+        },
+        "current_action": "none_do_not_replay",
+        "disposition": "archive_content_equivalent"
+      },
+      {
+        "priority": 6,
+        "repository": "Footloose9/agent-conformance-lab",
+        "candidate": "feat/public-research-website-r001",
+        "baseline_head": "b5b5cf0df88312e7737c685a6b7f7272d055d3f0",
+        "candidate_head": "a3a683a0040084c5ae8f8471a2bcd26b41875bdc",
+        "comparison": {
+          "status": "ancestor",
+          "ahead_by": 0,
+          "behind_by": 979,
+          "total_commits": 0,
+          "changed_file_count": 0
+        },
+        "current_action": "none_do_not_replay",
+        "disposition": "archive_content_equivalent"
+      },
+      {
+        "priority": 7,
+        "repository": "Footloose9/pro-se-legal-assistant",
+        "candidate": "research/r011-temporal-source-lineage",
+        "baseline_head": "8970a57db1d52cd3d5704a12c5cdaf98192d5503",
+        "candidate_head": "adabc05ba041480ec255beecbbdd46129fd30e07",
+        "comparison": {
+          "status": "ancestor",
+          "ahead_by": 0,
+          "behind_by": 50,
+          "total_commits": 0,
+          "changed_file_count": 0
+        },
+        "current_action": "none_do_not_replay",
+        "disposition": "archive_content_equivalent"
+      }
+    ],
+    "successor_resolution": {
+      "candidate_priority": 1,
+      "repository": "Footloose9/acpx",
+      "historical_candidate": "fix/acpx-1005-preserve-config-values",
+      "historical_branch_head": "613e95c641a623d51710b8ee7b3ad954b3ae66b4",
+      "current_fork_main": "2fa8c2fc5a43bc2195dfd82348f1ad7a43be7d79",
+      "reported_successors": [
+        {
+          "repository": "openclaw/acpx",
+          "pr": 1045,
+          "title": "fix(cli): send a non-model set value unchanged",
+          "reviewed_head": "c3abd4ffcfc8dd25393a15eda3995c6acfb97cd2",
+          "merge_commit": "3b4282d2b8776f1f24474482c6fb65d34b61a768",
+          "status": "merged"
+        },
+        {
+          "repository": "openclaw/acpx",
+          "pr": 1124,
+          "title": "fix(cli): normalize a padded model selector where the model metadata lives",
+          "reviewed_head": "f666571b3108b0e70e17dc8ab78e0a76d35e9d22e",
+          "merge_commit": "a8f638a10014787c058e63376a65829e53e6d12e",
+          "status": "merged"
+        }
+      ],
+      "upstream_main": "1de388d48fa1a820fb49f10b9893e6c05ff0924d",
+      "successor_ancestry": {
+        "pr_1045_merge_to_upstream_main": {
+          "status": "ahead",
+          "ahead_by": 59,
+          "behind_by": 0,
+          "merge_base": "3b4282d2b8776f1f24474482c6fb65d34b61a768"
+        },
+        "pr_1124_merge_to_upstream_main": {
+          "status": "ahead",
+          "ahead_by": 50,
+          "behind_by": 0,
+          "merge_base": "a8f638a10014787c058e63376a65829e53e6d12e"
+        }
+      },
+      "current_fork_source_readback": {
+        "status": "behavior_present_in_current_main",
+        "files": [
+          {
+            "path": "src/cli/flags.ts",
+            "blob": "b92acd5b6e99baeb09f729f65c33cd64997018ba",
+            "observation": "parseNonBlankValue preserves non-model surrounding whitespace"
+          },
+          {
+            "path": "src/cli/command-registration.ts",
+            "blob": "cf076e2099ba4b6f5187b3475fe2b13a74384482",
+            "observation": "set command uses parseNonBlankValue"
+          },
+          {
+            "path": "src/cli/command-handlers.ts",
+            "blob": "6e0accba4cd0550c78ad4f3e301c6df552432c9",
+            "observation": "dispatches normalizeModelSelector intent"
+          },
+          {
+            "path": "src/acp/model-support.ts",
+            "blob": "0f201ec806f742e771f79f1dadf7e47841617fe1",
+            "observation": "trims only when model-control identity and intent agree"
+          },
+          {
+            "path": "src/session/execution/prompt-runner.ts",
+            "blob": "e8a2fbf877fa9fcdb59324b97c4866e90325143d",
+            "observation": "direct runner propagates normalization intent"
+          },
+          {
+            "path": "src/session/queue/ipc.ts",
+            "blob": "ad5d6eee9a78105dbb9c1328f9632aacc3deca7c",
+            "observation": "queue-owner path propagates normalization intent"
+          }
+        ]
+      },
+      "disposition": "successor_resolved_do_not_replay",
+      "limitation": "Source readback establishes presence of the relevant behavior; it is not a fresh full-suite execution or independent semantic certification."
+    }
+  }
 }
