@@ -1,6 +1,6 @@
 {
   "schema": "repository-archaeologist.portfolio-restoration-priority.v1",
-  "resolved_on": "2026-12-28 America/New_York",
+  "resolved_on": "2026-12-28T01:46:44Z",
   "source_ledger": {
     "repository": "Footloose9/agent-conformance-lab",
     "path": "portfolio-ledger/restoration-reconciliation.json",
@@ -272,13 +272,13 @@
     }
   ],
   "current_reconciliation": {
-    "resolved_on": "2026-12-28 America/New_York",
+    "resolved_on": "2026-12-28T01:46:44Z",
     "scope": "public-read-only-current-head-reconciliation",
     "policy": "Historical identities and patch digests are preserved. No candidate is applied by this record.",
     "current_heads": {
       "Footloose9/acpx": "2fa8c2fc5a43bc2195dfd82348f1ad7a43be7d79",
       "Footloose9/agent-conformance-lab": "b5b5cf0df88312e7737c685a6b7f7272d055d3f0",
-      "Footloose9/pro-se-legal-assistant": "8970a57db1d52cd3d5704a12c5cdaf98192d5503"
+      "Footloose9/pro-se-legal-assistant": "7756ed8a88ca38cbc8a6d3273027a1b6ad19e482"
     },
     "candidates": [
       {
@@ -296,8 +296,8 @@
           "changed_file_count": 19
         },
         "historical_patch_identity": "preserved_from_r001_old_baseline",
-        "current_action": "review_successor_behavior_against_current_main",
-        "disposition": "restoration_review_required"
+        "current_action": "none_do_not_replay_successor_resolved",
+        "disposition": "successor_resolved_do_not_replay"
       },
       {
         "priority": 5,
@@ -335,12 +335,12 @@
         "priority": 7,
         "repository": "Footloose9/pro-se-legal-assistant",
         "candidate": "research/r011-temporal-source-lineage",
-        "baseline_head": "8970a57db1d52cd3d5704a12c5cdaf98192d5503",
+        "baseline_head": "7756ed8a88ca38cbc8a6d3273027a1b6ad19e482",
         "candidate_head": "adabc05ba041480ec255beecbbdd46129fd30e07",
         "comparison": {
           "status": "ancestor",
           "ahead_by": 0,
-          "behind_by": 50,
+          "behind_by": 52,
           "total_commits": 0,
           "changed_file_count": 0
         },
@@ -424,6 +424,27 @@
       },
       "disposition": "successor_resolved_do_not_replay",
       "limitation": "Source readback establishes presence of the relevant behavior; it is not a fresh full-suite execution or independent semantic certification."
-    }
+    },
+    "observation_policy": "Current-head refs and comparisons are valid only at resolved_on; this record is a timestamped public snapshot, not a live pointer.",
+    "unresolved_historical_candidates": [
+      {
+        "priority": 2,
+        "repository": "Footloose9/acpx",
+        "candidate": "SDK 2.7.0",
+        "disposition": "unresolved_identity_no_replay"
+      },
+      {
+        "priority": 3,
+        "repository": "Footloose9/acpx",
+        "candidate": "development-f97df933f4",
+        "disposition": "unresolved_identity_no_replay"
+      },
+      {
+        "priority": 4,
+        "repository": "Footloose9/acpx",
+        "candidate": "production-a22bb93b48",
+        "disposition": "unresolved_identity_no_replay"
+      }
+    ]
   }
 }
