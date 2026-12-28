@@ -37,35 +37,29 @@ See [portfolio-restoration-priority-r001.json](../research/portfolio-restoration
 
 ---
 
-## R002 current-head reconciliation — 2026-12-28 America/New_York
+## R002 current-head reconciliation — 2026-12-28T01:46:44Z UTC
 
-This addendum re-resolves every historical candidate against the current public default-branch head. It preserves the R001 historical identities and patch digest; it does not replay, merge, delete, or apply any candidate.
+This addendum re-resolves every historical candidate against the current public default-branch head. It preserves the R001 historical identities and patch digest; it does not replay, merge, delete, or apply any candidate. The refs and comparisons below are valid only at the timestamp in the heading; this is a bounded public snapshot, not a live pointer.
 
 | Candidate | Current baseline | Candidate ref/head | Current comparison | Disposition |
 | --- | --- | --- | --- | --- |
-| ACPX: fix/acpx-1005-preserve-config-values | main @ 2fa8c2fc5a43bc2195dfd82348f1ad7a43be7d79 | branch @ 613e95c641a623d51710b8ee7b3ad954b3ae66b4 | diverged from merge-base 48c1615057ae43893f80868f81cd3ee0445eb0ae; 2 ahead, 191 behind; 19 changed files | RESTORATION REVIEW REQUIRED. The historical branch remains public, but its old patch identity is not a current-main merge candidate. Rebase/reproduce behavior and requalify against current ACPX before any PR. |
+| Historical ACPX labels: `SDK 2.7.0`, `development-f97df933f4`, `production-a22bb93b48` | no public ref resolved | no candidate head | identity unresolved; no comparison possible | UNRESOLVED IDENTITY; DO NOT REPLAY. |
+| ACPX: fix/acpx-1005-preserve-config-values | main @ 2fa8c2fc5a43bc2195dfd82348f1ad7a43be7d79 | branch @ 613e95c641a623d51710b8ee7b3ad954b3ae66b4 | diverged from merge-base 48c1615057ae43893f80868f81cd3ee0445eb0ae; 2 ahead, 191 behind; 19 changed files | SUCCESSOR RESOLVED; DO NOT REPLAY. Current-main source readback found the relevant behavior; it does not certify every edge case. |
 | Agent Conformance Lab: docs/agent-conformance-mission | main @ b5b5cf0df88312e7737c685a6b7f7272d055d3f0 | branch @ 95697c81edb7f56638d2e801ea21ec3ccf98b5b0 | ancestor; 0 ahead, 977 behind; no unique diff | ARCHIVE / RETENTION VERIFIED AT ANCESTRY LEVEL. Do not restore or replay. |
 | Agent Conformance Lab: feat/public-research-website-r001 | main @ b5b5cf0df88312e7737c685a6b7f7272d055d3f0 | branch @ a3a683a0040084c5ae8f8471a2bcd26b41875bdc | ancestor; 0 ahead, 979 behind; no unique diff | ARCHIVE / RETENTION VERIFIED AT ANCESTRY LEVEL. Do not restore or replay. |
-| Pro Se Legal Assistant: research/r011-temporal-source-lineage | main @ 8970a57db1d52cd3d5704a12c5cdaf98192d5503 | branch @ adabc05ba041480ec255beecbbdd46129fd30e07 | ancestor; 0 ahead, 50 behind; no unique diff | ARCHIVE / RETENTION VERIFIED AT ANCESTRY LEVEL. Do not restore or replay. |
+| Pro Se Legal Assistant: research/r011-temporal-source-lineage | main @ 7756ed8a88ca38cbc8a6d3273027a1b6ad19e482 | branch @ adabc05ba041480ec255beecbbdd46129fd30e07 | ancestor; 0 ahead, 52 behind; no unique diff | ARCHIVE / RETENTION VERIFIED AT ANCESTRY LEVEL. Do not restore or replay. |
 
 ### R002 decision
 
-Only the ACPX historical branch still contains unique commits relative to current main, and it has materially diverged from current main. Its R001 patch digest was calculated against the historical baseline, so it is not a current-base patch digest and must not be used as merge evidence. The three integrated candidates have no unique current-main diff and therefore require no restoration action.
+Only the ACPX historical branch still contains unique commits relative to current main, and it has materially diverged from current main. Its R001 patch digest was calculated against the historical baseline, so it is not a current-base patch digest and must not be used as merge evidence. Current-main source readback in R003 found the relevant successor behavior, so the historical branch is not authorized for replay.
 
-The next eligible restoration action is a narrow, source-bound ACPX successor-behavior review. It must:
-
-- start from the current ACPX main above;
-- compare the historical branch or its reported successors without assuming equivalence;
-- preserve exact changed paths and the historical patch identity;
-- add focused regression tests for the actual behavior under review;
-- submit a normal PR with current-base hosted CI; and
-- remain subject to independent source/rights/review and post-merge verification.
+The three integrated candidates have no unique current-main diff and require no restoration action. The three remaining ACPX labels have unresolved public identities and likewise cannot be replayed. Any future work should be ordinary current-main regression review triggered by a reproduced defect, not historical restoration.
 
 No branch, dependency, workflow, protection setting, merge, deletion, or publication action was taken by this reconciliation.
 
 ---
 
-## R003 successor resolution for ACPX candidate 1 — 2026-12-28
+## R003 successor resolution for ACPX candidate 1 — 2026-12-28T01:46:44Z UTC
 
 The historical ACPX candidate was not replayed. Its reported successors were resolved against public upstream evidence and the current fork main.
 
@@ -90,4 +84,4 @@ The current fork main is 2fa8c2fc5a43bc2195dfd82348f1ad7a43be7d79. The following
 
 Candidate 1 is **successor-resolved; do not restore or replay the historical branch**. This source readback establishes presence of the relevant behavior, not a fresh full-suite execution or an independent semantic certification of every edge case. The prior ACPX #33 merge remains a separate exact-head change.
 
-The seven-candidate restoration ledger therefore has no remaining candidate that should be applied by branch replay. The remaining work is ordinary current-main regression review if a concrete defect is reproduced, not historical restoration. No branch, dependency, workflow, protection, merge, deletion, or publication action was taken by this resolution.
+The seven-candidate restoration ledger therefore has no candidate authorized for branch replay: candidate 1 is successor-resolved; priorities 2–4 remain unresolved historical identities and cannot be replayed; and priorities 5–7 are ancestry-equivalent. The remaining work is ordinary current-main regression review if a concrete defect is reproduced, not historical restoration. No branch, dependency, workflow, protection, merge, deletion, or publication action was taken by this resolution.
