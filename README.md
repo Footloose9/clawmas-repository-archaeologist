@@ -169,6 +169,7 @@ The installed console script is covered end to end: `pip install .` into a clean
 
 ## Documentation
 
+- [docs/OPEN_SOURCE_CONFORMANCE.md](docs/OPEN_SOURCE_CONFORMANCE.md) - evidence-grade project boundary and review declaration
 - [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md) - a step-by-step demo script from clone to dossier
 - [docs/OPENCLAW_INTEGRATION.md](docs/OPENCLAW_INTEGRATION.md) - the skill, the recorded live run, where OpenClaw fits
 - [docs/OPENSHELL_SECURITY_WITNESS.md](docs/OPENSHELL_SECURITY_WITNESS.md) - the egress witness and its boundaries
