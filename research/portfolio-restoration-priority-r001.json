@@ -1,6 +1,6 @@
 {
   "schema": "repository-archaeologist.portfolio-restoration-priority.v1",
-  "resolved_on": "2026-12-28T01:46:44Z",
+  "resolved_on": "2026-12-29T14:42:30Z",
   "source_ledger": {
     "repository": "Footloose9/agent-conformance-lab",
     "path": "portfolio-ledger/restoration-reconciliation.json",
@@ -272,13 +272,13 @@
     }
   ],
   "current_reconciliation": {
-    "resolved_on": "2026-12-28T01:46:44Z",
+    "resolved_on": "2026-12-29T14:42:30Z",
     "scope": "public-read-only-current-head-reconciliation",
     "policy": "Historical identities and patch digests are preserved. No candidate is applied by this record.",
     "current_heads": {
-      "Footloose9/acpx": "2fa8c2fc5a43bc2195dfd82348f1ad7a43be7d79",
-      "Footloose9/agent-conformance-lab": "b5b5cf0df88312e7737c685a6b7f7272d055d3f0",
-      "Footloose9/pro-se-legal-assistant": "7756ed8a88ca38cbc8a6d3273027a1b6ad19e482"
+      "Footloose9/acpx": "2378115eabe0666090618d81b626e65f127dda31",
+      "Footloose9/agent-conformance-lab": "e7ae3033203b1e88ca4de271e5dbd5896cce9c60",
+      "Footloose9/pro-se-legal-assistant": "392d2ba258e53e99b67f68da081953460fff3587"
     },
     "candidates": [
       {
