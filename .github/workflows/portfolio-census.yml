@@ -15,7 +15,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Footloose9/clawmas-repository-archaeologist
-          ref: main
+          ref: ${{ github.ref_name }}
           path: rara
           fetch-depth: 0
           persist-credentials: false
@@ -134,6 +134,16 @@ jobs:
               "repositories": records,
           }, indent=2, sort_keys=True) + "\n", encoding="utf-8")
           PY
+
+      - name: Fail closed on stale restoration snapshot
+        run: |
+          set -euo pipefail
+          python rara/tools/check_portfolio_snapshot.py \
+            --snapshot rara/research/portfolio-restoration-priority-r001.json \
+            --head Footloose9/acpx="$(git -C portfolio/acpx rev-parse HEAD)" \
+            --head Footloose9/agent-conformance-lab="$(git -C portfolio/agent-conformance-lab rev-parse HEAD)" \
+            --head Footloose9/pro-se-legal-assistant="$(git -C portfolio/pro-se-legal-assistant rev-parse HEAD)" \
+            --out "$RUNNER_TEMP/rara-portfolio-census/restoration-snapshot-freshness.json"
 
       - name: Run RaRa portfolio census
         run: |

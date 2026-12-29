@@ -1,6 +1,6 @@
 {
   "schema": "repository-archaeologist.portfolio-restoration-priority.v1",
-  "resolved_on": "2026-12-28T01:46:44Z",
+  "resolved_on": "2026-12-29T14:42:30Z",
   "source_ledger": {
     "repository": "Footloose9/agent-conformance-lab",
     "path": "portfolio-ledger/restoration-reconciliation.json",
@@ -272,26 +272,26 @@
     }
   ],
   "current_reconciliation": {
-    "resolved_on": "2026-12-28T01:46:44Z",
+    "resolved_on": "2026-12-29T14:42:30Z",
     "scope": "public-read-only-current-head-reconciliation",
     "policy": "Historical identities and patch digests are preserved. No candidate is applied by this record.",
     "current_heads": {
-      "Footloose9/acpx": "2fa8c2fc5a43bc2195dfd82348f1ad7a43be7d79",
-      "Footloose9/agent-conformance-lab": "b5b5cf0df88312e7737c685a6b7f7272d055d3f0",
-      "Footloose9/pro-se-legal-assistant": "7756ed8a88ca38cbc8a6d3273027a1b6ad19e482"
+      "Footloose9/acpx": "2378115eabe0666090618d81b626e65f127dda31",
+      "Footloose9/agent-conformance-lab": "e7ae3033203b1e88ca4de271e5dbd5896cce9c60",
+      "Footloose9/pro-se-legal-assistant": "392d2ba258e53e99b67f68da081953460fff3587"
     },
     "candidates": [
       {
         "priority": 1,
         "repository": "Footloose9/acpx",
         "candidate": "fix/acpx-1005-preserve-config-values",
-        "baseline_head": "2fa8c2fc5a43bc2195dfd82348f1ad7a43be7d79",
+        "baseline_head": "2378115eabe0666090618d81b626e65f127dda31",
         "candidate_head": "613e95c641a623d51710b8ee7b3ad954b3ae66b4",
         "merge_base": "48c1615057ae43893f80868f81cd3ee0445eb0ae",
         "comparison": {
           "status": "diverged",
           "ahead_by": 2,
-          "behind_by": 191,
+          "behind_by": 192,
           "total_commits": 2,
           "changed_file_count": 19
         },
@@ -303,12 +303,12 @@
         "priority": 5,
         "repository": "Footloose9/agent-conformance-lab",
         "candidate": "docs/agent-conformance-mission",
-        "baseline_head": "b5b5cf0df88312e7737c685a6b7f7272d055d3f0",
+        "baseline_head": "e7ae3033203b1e88ca4de271e5dbd5896cce9c60",
         "candidate_head": "95697c81edb7f56638d2e801ea21ec3ccf98b5b0",
         "comparison": {
           "status": "ancestor",
           "ahead_by": 0,
-          "behind_by": 977,
+          "behind_by": 1293,
           "total_commits": 0,
           "changed_file_count": 0
         },
@@ -319,12 +319,12 @@
         "priority": 6,
         "repository": "Footloose9/agent-conformance-lab",
         "candidate": "feat/public-research-website-r001",
-        "baseline_head": "b5b5cf0df88312e7737c685a6b7f7272d055d3f0",
+        "baseline_head": "e7ae3033203b1e88ca4de271e5dbd5896cce9c60",
         "candidate_head": "a3a683a0040084c5ae8f8471a2bcd26b41875bdc",
         "comparison": {
           "status": "ancestor",
           "ahead_by": 0,
-          "behind_by": 979,
+          "behind_by": 1295,
           "total_commits": 0,
           "changed_file_count": 0
         },
@@ -335,12 +335,12 @@
         "priority": 7,
         "repository": "Footloose9/pro-se-legal-assistant",
         "candidate": "research/r011-temporal-source-lineage",
-        "baseline_head": "7756ed8a88ca38cbc8a6d3273027a1b6ad19e482",
+        "baseline_head": "392d2ba258e53e99b67f68da081953460fff3587",
         "candidate_head": "adabc05ba041480ec255beecbbdd46129fd30e07",
         "comparison": {
           "status": "ancestor",
           "ahead_by": 0,
-          "behind_by": 52,
+          "behind_by": 68,
           "total_commits": 0,
           "changed_file_count": 0
         },
