@@ -18,7 +18,7 @@ jobs:
       - name: Preserve revision-bound event
         run: |
           jq -n --arg repo "$GITHUB_REPOSITORY" --arg sha "$GITHUB_SHA" --arg event "$GITHUB_EVENT_NAME" --arg run "$GITHUB_RUN_ID" '{event_type:"portfolio-state-change",client_payload:{repository:$repo,revision:$sha,event:$event,run_id:$run}}' > portfolio-state-event.json
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@v4.6.2
         with:
           name: portfolio-state-event
           path: portfolio-state-event.json
