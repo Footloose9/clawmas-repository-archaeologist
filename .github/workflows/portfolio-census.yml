@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out RaRa
-        uses: actions/checkout@v4
+        uses: actions/checkout@v4.4.0
         with:
           repository: Footloose9/clawmas-repository-archaeologist
           ref: ${{ github.ref_name }}
@@ -21,7 +21,7 @@ jobs:
           persist-credentials: false
 
       - name: Install Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v5.6.0
         with:
           python-version: "3.12"
 
@@ -29,7 +29,7 @@ jobs:
         run: python -m pip install ./rara
 
       - name: Check out Agent Conformance Lab
-        uses: actions/checkout@v4
+        uses: actions/checkout@v4.4.0
         with:
           repository: Footloose9/agent-conformance-lab
           ref: main
@@ -38,7 +38,7 @@ jobs:
           persist-credentials: false
 
       - name: Check out Scientia Universalis
-        uses: actions/checkout@v4
+        uses: actions/checkout@v4.4.0
         with:
           repository: Footloose9/scientia-universalis
           ref: main
@@ -47,7 +47,7 @@ jobs:
           persist-credentials: false
 
       - name: Check out Hyperfabric Evolution
-        uses: actions/checkout@v4
+        uses: actions/checkout@v4.4.0
         with:
           repository: Footloose9/hyperfabric-evolution
           ref: main
@@ -56,7 +56,7 @@ jobs:
           persist-credentials: false
 
       - name: Check out Pro Se Legal Assistant
-        uses: actions/checkout@v4
+        uses: actions/checkout@v4.4.0
         with:
           repository: Footloose9/pro-se-legal-assistant
           ref: main
@@ -65,7 +65,7 @@ jobs:
           persist-credentials: false
 
       - name: Check out ACPX
-        uses: actions/checkout@v4
+        uses: actions/checkout@v4.4.0
         with:
           repository: Footloose9/acpx
           ref: main
@@ -74,7 +74,7 @@ jobs:
           persist-credentials: false
 
       - name: Check out RaRa demo package
-        uses: actions/checkout@v4
+        uses: actions/checkout@v4.4.0
         with:
           repository: Footloose9/clawmas-repository-archaeologist-demo
           ref: main
@@ -229,7 +229,7 @@ jobs:
 
       - name: Upload portfolio census
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v4.6.2
         with:
           name: rara-portfolio-census
           path: ${{ runner.temp }}/rara-portfolio-census

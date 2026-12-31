@@ -10,7 +10,7 @@ jobs:
   trial:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@v4.2.2
         with:
           persist-credentials: false
       - name: Fetch exact public reasoning revision
@@ -37,7 +37,7 @@ jobs:
           python3 tools/ra_cli.py dossier "$RUNNER_TEMP/history-fixture" --out "$RUNNER_TEMP/native-dossier" --historical-dependencies --temporal-source scientia
           python3 tools/ra_cli.py gate --dossier "$RUNNER_TEMP/native-dossier" --repo "$RUNNER_TEMP/history-fixture"
           python3 -c 'import json,os,pathlib; p=pathlib.Path(os.environ["RUNNER_TEMP"])/"native-dossier"; m=json.loads((p/"manifest.json").read_text()); assert {"historical-dependencies.json","temporal-lineage.json"} <= m["files"].keys()'
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@v4.6.2
         if: always()
         with:
           name: restoration-results
