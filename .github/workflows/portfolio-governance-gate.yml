@@ -26,14 +26,33 @@ jobs:
           python3 - <<'PY'
           import pathlib, re, sys
           sha = re.compile(r"^[0-9a-f]{40}$")
-          uses_line = re.compile(r"^\s*(?:-\s*)?uses:\s*([^\s#]+)")
+          uses_line = re.compile(r"^\s*(?:-\s*)?uses:\s*(.*?)\s*(?:#.*)?$")
           violations = []
           for path in sorted(pathlib.Path(".github/workflows").glob("*.[yY][mM][lL]")):
-              for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+              anchors = {}
+              lines = path.read_text(encoding="utf-8").splitlines()
+              for n, line in enumerate(lines, 1):
                   match = uses_line.match(line)
                   if not match:
                       continue
-                  reference = match.group(1)
+                  raw = match.group(1).split("#", 1)[0].strip()
+                  if not raw:
+                      violations.append(f"{path}:{n}: missing action ref")
+                      continue
+                  parts = raw.split()
+                  reference = parts[0]
+                  if reference.startswith("&"):
+                      if len(parts) < 2:
+                          violations.append(f"{path}:{n}: missing anchored action ref: {reference}")
+                          continue
+                      anchors[reference[1:]] = parts[1]
+                      reference = parts[1]
+                  elif reference.startswith("*"):
+                      anchor_name = reference[1:]
+                      reference = anchors.get(anchor_name)
+                      if reference is None:
+                          violations.append(f"{path}:{n}: unknown action alias: {anchor_name}")
+                          continue
                   if reference.startswith("./") or reference.startswith("docker://"):
                       continue
                   if "@" not in reference:
