@@ -22,8 +22,8 @@ jobs:
       - name: Generate and verify native lockfile
         run: |
           set -euo pipefail
-          gh actions-lock --fail-on-warning
-          gh actions-lock --verify-local
+          gh actions-lock
+          gh actions-lock --verify-local --fail-on-warning-local
       - name: Commit lockfile to selected branch
         run: |
           set -euo pipefail
