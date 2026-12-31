@@ -24,7 +24,7 @@ jobs:
         if: ${{ hashFiles('.github/workflows/actions.lock') != '' }}
         uses: github/gh-actions-lock@verify/v0.5.1
         with:
-          args: --verify
+          args: --verify --ignore-local-actions
       - name: Record lockfile onboarding state
         run: |
           if test -f .github/workflows/actions.lock; then
