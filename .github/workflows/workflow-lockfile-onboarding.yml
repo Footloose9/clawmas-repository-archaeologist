@@ -1,0 +1,38 @@
+name: Onboard workflow dependency lockfile
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  lock:
+    name: actions-lock-onboarding
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout selected branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+          persist-credentials: true
+      - name: Install pinned lockfile tool
+        run: |
+          set -euo pipefail
+          gh extension install github/gh-actions-lock --pin v0.5.1
+      - name: Generate and verify native lockfile
+        run: |
+          set -euo pipefail
+          gh actions-lock --fail-on-warning
+          gh actions-lock --verify-local
+      - name: Commit lockfile to selected branch
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/workflows/actions.lock
+          if git diff --cached --quiet; then
+            echo "lockfile already current"
+            exit 0
+          fi
+          git commit -m "chore: onboard native workflow dependency lockfile"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
